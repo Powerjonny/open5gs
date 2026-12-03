@@ -1190,6 +1190,8 @@ static int gmm_handle_positioning_payload(amf_ue_t *amf_ue,
 	amf_upconfig_params_t upconfig;
 	ogs_sbi_discovery_option_t *discovery_option = NULL;
 
+    ogs_ss_message_t lcs;
+
 	ogs_assert(amf_ue);
 	ogs_assert(ul_nas_transport);
 
@@ -1574,8 +1576,26 @@ upcfg:
 
 			break;
 
+        case OGS_NAS_PAYLOAD_CONTAINER_LCS:
+            /* Create a pkbuf object from included NAS payload container IE */
+            pkbuf = ogs_pkbuf_alloc(NULL, ul_nas_transport->payload_container.length);
+            if(!pkbuf)
+            {
+                ogs_error("[%s] LCS message could not be converted.", amf_ue->supi);
+                err_cause = OGS_5GMM_CAUSE_PAYLOAD_WAS_NOT_FORWARDED;
+                goto err;
+            }
+            ogs_pkbuf_put(pkbuf, ul_nas_transport->payload_container.length);
+            memcpy(pkbuf->data, ul_nas_transport->payload_container.buffer, ul_nas_transport->payload_container.length);
+
+            /* Try to decode the received LCS message */
+            r = ogs_ss_decode(&lcs, pkbuf);
+
+            //TODO:
+
+            break;
+
 		case OGS_NAS_PAYLOAD_CONTAINER_SLPP:
-		case OGS_NAS_PAYLOAD_CONTAINER_LCS:
 			ogs_warn("[%s] Positioning payload of type %.2x is currently not handled.", amf_ue->supi, ul_nas_transport->payload_container_type.value);
 			err_cause = OGS_5GMM_CAUSE_MESSAGE_TYPE_NON_EXISTENT_OR_NOT_IMPLEMENTED;
 			goto err;

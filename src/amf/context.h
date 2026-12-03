@@ -105,6 +105,8 @@ typedef struct amf_location_request_s {
     char *supi;                             /* SUPI of target UE */
 
     char *lmf_id;          					/* Assigned LMF instance ID */
+
+    SS_LCS_MOLRArg_t *molr;                 /* MO-LR data if @type = LOCATION_REQUEST_MOBILE_ORIGINATED */
 } amf_location_request_t;
 
 typedef struct amf_context_s {

@@ -3567,7 +3567,7 @@ amf_create_location_request(const char *supi, ogs_sbi_nf_instance_t *lmf, ogs_lo
 
 	if(type >= LOCATION_REQUEST_TYPE_INVALID)
 	{
-		ogs_error("[%s] Invalid type value (%.2x) passed to LR creation.", supi, type);
+		ogs_error("[%s] Invalid LR type value (%.2x).", supi, type);
 		return NULL;
 	}
 

@@ -17,6 +17,7 @@
 
 libss_sources = files('''
     message.c
+    decoder.c
 '''.split())
 
 libss_inc = include_directories('.')
