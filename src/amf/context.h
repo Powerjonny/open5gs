@@ -26,6 +26,7 @@
 #include "ogs-ngap.h"
 #include "ogs-nas-5gs.h"
 #include "ogs-upp.h"
+#include "ogs-ss.h"
 
 #include "amf-sm.h"
 #include "timer.h"

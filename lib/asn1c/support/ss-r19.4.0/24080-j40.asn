@@ -1,0 +1,466 @@
+--          Expanded ASN1 Module 'MAP-Protocol'
+--SIEMENS ASN.1 Compiler       R5.70  (Production_5.70)
+--            Date: 2003-09-04 Time: 14:14:00
+-- Updated to version 3GPP TS 29.002 V7.5.0 (2006-09) Release 7
+-- Partially from ETS 300 599: December 2000 (GSM 09.02 version 4.19.1)
+
+SSComponent{ 0 identified-organization (4) etsi (0) mobileDomain (0) gsm-Network (1) modules (3) map-Protocol (4) version5 (5) }
+
+DEFINITIONS
+
+IMPLICIT TAGS
+
+::=
+
+BEGIN
+
+-- ROS def's
+-- Module Remote-Operations-Apdus (H.450.1:02/1998)
+--Remote-Operations-Apdus {itu-t recommendation h 450 1 version1(0)
+--  remote-operations-apdus(11)} DEFINITIONS AUTOMATIC TAGS ::=
+--BEGIN
+
+Component ::=	CHOICE {
+				invoke				[1] Invoke,
+				returnResultLast	[2] ReturnResult,
+				returnError			[3] ReturnError,
+				reject				[4] Reject,
+-- TCAP adds returnResultNotLast to allow for the segmentation of a result.
+				returnResultNotLast	[7] ReturnResult
+}
+
+Invoke ::=		SEQUENCE {
+				invokeID			InvokeIdType,
+				linkedID			[0] InvokeIdType OPTIONAL,
+				opCode				MAP-OPERATION,
+				invokeparameter		InvokeParameter OPTIONAL
+}
+InvokeParameter ::= ANY
+
+
+-- ANY is filled by the single ASN.1 data type following the keyword PARAMETER or the keyword ARGUMENT
+-- in the type definition of a particular operation.
+
+ReturnResult ::=	SEQUENCE {
+				invokeID				InvokeIdType,
+				resultretres			SEQUENCE {
+				opCode					MAP-OPERATION,
+				returnparameter			ReturnResultParameter OPTIONAL
+				} OPTIONAL
+			}
+
+ReturnResultParameter ::= ANY
+
+-- ANY is filled by the single ASN.1 data type following the keyword RESULT in the type definition
+-- of a particular operation.
+
+ReturnError ::=	SEQUENCE {
+				invokeID				InvokeIdType,
+				errorCode				MAP-ERROR,
+				parameter				ReturnErrorParameter  OPTIONAL }
+
+ReturnErrorParameter ::= ANY
+
+-- ANY is filled by the single ASN.1 data type following the keyword PARAMETER in the type definition
+-- of a particular error.
+
+Reject ::=		SEQUENCE {
+				invokeIDRej CHOICE {
+					derivable			InvokeIdType,
+					not-derivable		NULL },
+				problem CHOICE {
+					generalProblem		[0] GeneralProblem,
+					invokeProblem		[1] InvokeProblem,
+					returnResultProblem	[2] ReturnResultProblem,
+					returnErrorProblem	[3] ReturnErrorProblem } }
+
+InvokeIdType ::=	INTEGER (-128..127)
+
+MAP-OPERATION	::=	CHOICE {
+							localValue OperationLocalvalue,
+							globalValue OBJECT IDENTIFIER }
+
+GSMMAPOperationLocalvalue ::= INTEGER{
+	updateLocation (2),
+	cancelLocation (3),
+	provideRoamingNumber (4),
+	noteSubscriberDataModified (5),
+	resumeCallHandling (6),
+	insertSubscriberData (7),
+	deleteSubscriberData (8),
+	sendParameters (9),
+	registerSS (10),
+	eraseSS (11),
+	activateSS (12),
+	deactivateSS (13),
+	interrogateSS (14),
+	authenticationFailureReport (15),
+	notifySS (16),
+	registerPassword (17),
+	getPassword (18),
+	processUnstructuredSS-Data (19),
+    releaseResources (20),
+    mt-ForwardSM-VGCS (21),
+	sendRoutingInfo (22),
+	updateGprsLocation (23),
+	sendRoutingInfoForGprs (24),
+	failureReport (25),
+	noteMsPresentForGprs (26),
+	performHandover (28),
+	sendEndSignal (29),
+	performSubsequentHandover (30),
+	provideSIWFSNumber (31),
+	sIWFSSignallingModify (32),
+	processAccessSignalling (33),
+	forwardAccessSignalling (34),
+	noteInternalHandover (35),
+	cancelVcsgLocation (36),
+	reset (37),
+	forwardCheckSS (38),
+	prepareGroupCall (39),
+	sendGroupCallEndSignal (40),
+	processGroupCallSignalling (41),
+	forwardGroupCallSignalling (42),
+	checkIMEI (43),
+	mt-forwardSM (44),
+	sendRoutingInfoForSM (45),
+	mo-forwardSM (46),
+	reportSM-DeliveryStatus (47),
+	noteSubscriberPresent (48),
+	alertServiceCentreWithoutResult (49),
+	activateTraceMode (50),
+	deactivateTraceMode (51),
+	traceSubscriberActivity (52),
+	updateVcsgLocation (53),
+	beginSubscriberActivity (54),
+	sendIdentification (55),
+	sendAuthenticationInfo (56),
+	restoreData (57),
+	sendIMSI (58),
+	processUnstructuredSS-Request (59),
+	unstructuredSS-Request (60),
+	unstructuredSS-Notify (61),
+	anyTimeSubscriptionInterrogation (62),
+	informServiceCentre (63),
+	alertServiceCentre (64),
+	anyTimeModification (65),
+	readyForSM (66),
+	purgeMS (67),
+	prepareHandover (68),
+	prepareSubsequentHandover (69),
+	provideSubscriberInfo (70),
+	anyTimeInterrogation (71),
+	ss-InvocationNotification (72),
+	setReportingState (73),
+	statusReport (74),
+	remoteUserFree (75),
+	registerCC-Entry (76),
+	eraseCC-Entry (77),
+	secureTransportClass1 (78),
+	secureTransportClass2 (79),
+	secureTransportClass3 (80),
+	secureTransportClass4 (81),
+    provideSubscriberLocation (83),
+    sendGroupCallInfo (84),
+	sendRoutingInfoForLCS (85),
+	subscriberLocationReport (86),
+	ist-Alert (87),
+	ist-Command (88),
+	noteMM-Event (89),
+	lcs-ULRSPPTransport (98),
+	lcs-DLRSPPTransport (99),
+	lcs-SLMTLR (100),
+	lcs-SLMOLR (101),
+	lcs-PruDisassociation (102),
+	lcs-PruAssociation (103),
+	lcs-LocationPrivacySetting (104),
+	lcs-MSCancelDeferredLocation (105),
+	lcs-CancelDeferredLocation (106),
+	lcs-EventReport (107),
+	lcs-PeriodicTriggeredInvoke (108),
+	lcs-PeriodicLocationCancellation (109),
+	lcs-LocationUpdate (110),
+	lcs-PeriodicLocationRequest (111),
+	lcs-AreaEventCancellation (112),
+	lcs-AreaEventReport (113),
+	lcs-AreaEventRequest (114),
+	lcs-MOLR (115),
+	lcs-LocationNotification (116),
+	callDeflection (117),
+	userUserService (118),
+	accessRegisterCCEntry (119),
+	forwardCUG-Info (120),
+	splitMPTY (121),
+	retrieveMPTY (122),
+	holdMPTY(123),
+	buildMPTY (124),
+	forwardChargeAdvice(125),
+	explicitCT (126)
+        }
+
+OperationLocalvalue ::= GSMMAPOperationLocalvalue
+
+MAP-ERROR	::=	CHOICE {
+			localValue LocalErrorcode,
+			globalValue OBJECT IDENTIFIER }
+
+GSMMAPLocalErrorcode ::= INTEGER{
+	unknownSubscriber (1),
+	unknownBaseStation (2),
+	unknownMSC (3),
+	secureTransportError (4),
+	unidentifiedSubscriber (5),
+	absentSubscriberSM (6),
+	unknownEquipment (7),
+	roamingNotAllowed (8),
+	illegalSubscriber (9),
+	bearerServiceNotProvisioned (10),
+	teleserviceNotProvisioned (11),
+	illegalEquipment (12),
+	callBarred (13),
+	forwardingViolation (14),
+	cug-Reject (15),
+	illegalSS-Operation (16),
+	ss-ErrorStatus (17),
+	ss-NotAvailable (18),
+	ss-SubscriptionViolation (19),
+	ss-Incompatibility (20),
+	facilityNotSupported (21),
+	ongoingGroupCall (22),
+	invalidTargetBaseStation (23),
+	noRadioResourceAvailable (24),
+	noHandoverNumberAvailable (25),
+	subsequentHandoverFailure (26),
+	absentSubscriber (27),
+	incompatibleTerminal (28),
+	shortTermDenial (29),
+	longTermDenial (30),
+	subscriberBusyForMT-SMS (31),
+	sm-DeliveryFailure (32),
+	messageWaitingListFull (33),
+	systemFailure (34),
+	dataMissing (35),
+	unexpectedDataValue (36),
+	pw-RegistrationFailure (37),
+	negativePW-Check (38),
+	noRoamingNumberAvailable (39),
+	tracingBufferFull (40),
+	targetCellOutsideGroupCallArea (42),
+	numberOfPW-AttemptsViolation (43),
+	numberChanged (44),
+	busySubscriber (45),
+	noSubscriberReply (46),
+	forwardingFailed (47),
+	or-NotAllowed (48),
+	ati-NotAllowed (49),
+	noGroupCallNumberAvailable (50),
+	resourceLimitation (51),
+	unauthorizedRequestingNetwork (52),
+	unauthorizedLCSClient (53),
+	positionMethodFailure (54),
+	unknownOrUnreachableLCSClient (58),
+	mm-EventNotSupported (59),
+	atsi-NotAllowed (60),
+	atm-NotAllowed (61),
+	informationNotAvailable (62),
+	unknownAlphabet (71),
+	ussd-Busy (72)
+}
+
+LocalErrorcode ::= GSMMAPLocalErrorcode
+
+-- PROBLEMS
+
+GeneralProblem		::=	INTEGER {		unrecognizedComponent (0),
+								mistypedComponent (1),
+								badlyStructuredComponent (2) }
+
+InvokeProblem		::=	INTEGER {		duplicateInvokeID (0),
+								unrecognizedOperation (1),
+								mistypedParameter (2),
+								resourceLimitation (3),
+								initiatingRelease (4),
+								unrecognizedLinkedID (5),
+								linkedResponseUnexpected (6),
+								unexpectedLinkedOperation (7) }
+
+ReturnResultProblem	::=	INTEGER {		unrecognizedInvokeID (0),
+								returnResultUnexpected (1),
+								mistypedParameter (2) }
+
+ReturnErrorProblem	::=	INTEGER {		unrecognizedInvokeID (0),
+								returnErrorUnexpected (1),
+								unrecognizedError (2),
+								unexpectedError (3),
+								mistypedParameter (4) }
+
+
+
+--END
+
+MAP-EXTENSION  ::= CLASS {
+	&ExtensionType	OPTIONAL,
+	&extensionId	OBJECT IDENTIFIER }
+	-- The length of the Object Identifier shall not exceed 16 octets and the
+	-- number of components of the Object Identifier shall not exceed 16
+
+-- data types
+
+ExtensionContainer ::= SEQUENCE {
+	privateExtensionList	[0]PrivateExtensionList	OPTIONAL, 
+	pcs-Extensions	[1]PCS-Extensions	OPTIONAL,
+	...}
+
+PrivateExtensionList ::= SEQUENCE SIZE (1..maxNumOfPrivateExtensions) OF
+	PrivateExtension
+
+PrivateExtension ::= SEQUENCE {
+	extId	MAP-EXTENSION.&extensionId
+	({ExtensionSet}),
+	extType	MAP-EXTENSION.&ExtensionType
+	({ExtensionSet}{@extId})	OPTIONAL}
+
+maxNumOfPrivateExtensions  INTEGER ::= 10
+
+ExtensionSet	MAP-EXTENSION ::=
+	{...
+	-- ExtensionSet is the set of all defined private extensions
+	}
+	-- Unsupported private extensions shall be discarded if received.
+
+PCS-Extensions ::= SEQUENCE {
+	...}
+
+-- SS data types
+
+LCS-MOLRArg ::= SEQUENCE {
+   molr-Type                         [0] IMPLICIT ENUMERATED {
+      locationEstimate                            ( 0 ), 
+      assistanceData                              ( 1 ), 
+      deCipheringKeys                             ( 2 ), 
+      ... , 
+      deferredMo-lrTTTPInitiation                 ( 3 ), 
+      deferredMo-lrSelfLocationInitiation         ( 4 ), 
+      deferredMt-lrOrmo-lrTTTPLocationEstimate    ( 5 ), 
+      deferredMt-lrOrmo-lrCancellation            ( 6 ), 
+      periodicEvent                               ( 7 ), 
+      enteringAreaEvent                           ( 8 ), 
+      leavingAreaEvent                            ( 9 ), 
+      beingInsideAreaEvent                        ( 10 ), 
+      motionEvent                                 ( 11 ), 
+      maximumIntervalExpirationEvent              ( 12 ) }, 
+   locationMethod                    [1] IMPLICIT ENUMERATED {
+      msBasedEOTD            ( 0 ), 
+      msAssistedEOTD         ( 1 ), 
+      assistedGPS            ( 2 ), 
+      ... , 
+      msBasedOTDOA           ( 3 ), 
+      assistedGANSS          ( 4 ), 
+      assistedGPSandGANSS    ( 5 ) } OPTIONAL, 
+   lcs-QoS                           [2] IMPLICIT SEQUENCE {
+      horizontal-accuracy         [0] IMPLICIT OCTET STRING ( SIZE( 1 ) ) OPTIONAL, 
+      verticalCoordinateRequest   [1] IMPLICIT NULL OPTIONAL, 
+      vertical-accuracy           [2] IMPLICIT OCTET STRING ( SIZE( 1 ) ) OPTIONAL, 
+      responseTime                [3] IMPLICIT SEQUENCE {
+         responseTimeCategory   ENUMERATED {
+            lowdelay         ( 0 ), 
+            delaytolerant    ( 1 ), 
+            ...  }, 
+         ... } OPTIONAL, 
+      extensionContainer          [4] ExtensionContainer OPTIONAL, 
+      ... , 
+      velocityRequest             [5] IMPLICIT NULL OPTIONAL, 
+      lcs-qos-class               [6] IMPLICIT ENUMERATED {
+         bestEffort    ( 0 ), 
+         assured       ( 1 ), 
+         ...  } OPTIONAL} OPTIONAL, 
+   lcsClientExternalID               [3] IMPLICIT SEQUENCE {
+      externalAddress      [0] IMPLICIT OCTET STRING ( SIZE( 1 .. 20 ) ) ( SIZE( 1 .. 9 ) ) OPTIONAL, 
+      extensionContainer   [1] ExtensionContainer OPTIONAL, 
+      ... } OPTIONAL, 
+   mlc-Number                        [4] IMPLICIT OCTET STRING ( SIZE( 1 .. 20 ) ) ( SIZE( 1 .. 9 ) ) OPTIONAL, 
+   gpsAssistanceData                 [5] IMPLICIT OCTET STRING ( SIZE( 1 .. 38 ) ) OPTIONAL, 
+   ... , 
+   supportedGADShapes                [6] IMPLICIT BIT STRING {
+      ellipsoidPoint  (0 ), 
+      ellipsoidPointWithUncertaintyCircle  (1 ), 
+      ellipsoidPointWithUncertaintyEllipse  (2 ), 
+      polygon  (3 ), 
+      ellipsoidPointWithAltitude  (4 ), 
+      ellipsoidPointWithAltitudeAndUncertaintyElipsoid  (5 ), 
+      ellipsoidArc  (6 )} ( SIZE( 7 .. 16 ) ) OPTIONAL, 
+   lcsServiceTypeID                  [7] IMPLICIT INTEGER ( 0 .. 127 ) OPTIONAL, 
+   ageOfLocationInfo                 [8] IMPLICIT INTEGER ( 0 .. 32767 ) OPTIONAL, 
+   locationType                      [9] IMPLICIT SEQUENCE {
+      locationEstimateType        [0] IMPLICIT ENUMERATED {
+         currentLocation                 ( 0 ), 
+         currentOrLastKnownLocation      ( 1 ), 
+         initialLocation                 ( 2 ), 
+         ... , 
+         activateDeferredLocation        ( 3 ), 
+         cancelDeferredLocation          ( 4 ), 
+         notificationVerificationOnly    ( 5 ) }, 
+      ... , 
+      deferredLocationEventType   [1] IMPLICIT BIT STRING {
+         msAvailable  (0 ), 
+         enteringIntoArea  (1 ), 
+         leavingFromArea  (2 ), 
+         beingInsideArea  (3 ), 
+         periodicLDR  (4 )} ( SIZE( 1 .. 16 ) ) OPTIONAL} OPTIONAL, 
+   pseudonymIndicator                [10] IMPLICIT NULL OPTIONAL, 
+   h-gmlc-address                    [11] IMPLICIT OCTET STRING ( SIZE( 5 .. 17 ) ) OPTIONAL, 
+   locationEstimate                  [12] IMPLICIT OCTET STRING ( SIZE( 1 .. 20 ) ) OPTIONAL, 
+   velocityEstimate                  [13] IMPLICIT OCTET STRING ( SIZE( 4 .. 7 ) ) OPTIONAL, 
+   referenceNumber                   [14] IMPLICIT OCTET STRING ( SIZE( 1 ) ) OPTIONAL, 
+   periodicLDRInfo                   [15] IMPLICIT SEQUENCE {
+      reportingAmount               INTEGER ( 1 .. 8639999 ), 
+      reportingInterval             INTEGER ( 1 .. 8639999 ), 
+      ... , 
+      reportingOptionMilliseconds   [0] IMPLICIT SEQUENCE {
+         reportingAmountMilliseconds     INTEGER ( 1 .. 8639999 ), 
+         reportingIntervalMilliseconds   INTEGER ( 1 .. 999 ), 
+         ... } OPTIONAL} OPTIONAL, 
+   locationUpdateRequest             [16] IMPLICIT NULL OPTIONAL, 
+   sequenceNumber                    [17] IMPLICIT INTEGER ( 1 .. 8639999 ) OPTIONAL, 
+   terminationCause                  [18] IMPLICIT ENUMERATED {
+      subscriberTermination    ( 0 ), 
+      uETermination            ( 1 ), 
+      ... , 
+      normalTermination        ( 2 ), 
+      networkTermination       ( 3 ) } OPTIONAL, 
+   mo-lrShortCircuit                 [19] IMPLICIT NULL OPTIONAL, 
+   ganssAssistanceData               [20] IMPLICIT OCTET STRING ( SIZE( 1 .. 40 ) ) OPTIONAL, 
+   multiplePositioningProtocolPDUs   [21] IMPLICIT SEQUENCE  ( SIZE( 1 .. 3 ) ) OF
+      OCTET STRING OPTIONAL, 
+   locationInfo                      [22] IMPLICIT BIT STRING {
+      locationEstimate  (0 )} ( SIZE( 1 .. 32 ) ) OPTIONAL, 
+   scheduledLocTime                  [23] IMPLICIT OCTET STRING ( SIZE( 30 ) ) OPTIONAL
+}
+
+LCS-MOLRRes ::= SEQUENCE {
+   locationEstimate              [0] IMPLICIT OCTET STRING ( SIZE( 1 .. 20 ) ) OPTIONAL, 
+   decipheringKeys               [1] IMPLICIT OCTET STRING ( SIZE( 15 ) ) OPTIONAL, 
+   ... , 
+   add-LocationEstimate          [2] IMPLICIT OCTET STRING ( SIZE( 1 .. 91 ) ) OPTIONAL, 
+   velocityEstimate              [3] IMPLICIT OCTET STRING ( SIZE( 4 .. 7 ) ) OPTIONAL, 
+   referenceNumber               [4] IMPLICIT OCTET STRING ( SIZE( 1 ) ) OPTIONAL, 
+   h-gmlc-address                [5] IMPLICIT OCTET STRING ( SIZE( 5 .. 17 ) ) OPTIONAL, 
+   mo-lrShortCircuit             [6] IMPLICIT NULL OPTIONAL, 
+   reportingPLMNList             [7] IMPLICIT SEQUENCE {
+      plmn-ListPrioritized   [0] IMPLICIT NULL OPTIONAL, 
+      plmn-List              [1] IMPLICIT SEQUENCE  ( SIZE( 1 .. 20 ) ) OF
+         SEQUENCE {
+            plmn-Id                       [0] IMPLICIT OCTET STRING ( SIZE( 3 ) ), 
+            ran-Technology                [1] IMPLICIT ENUMERATED {
+               gsm         ( 0 ), 
+               umts        ( 1 ), 
+               ...  } OPTIONAL, 
+            ran-PeriodicLocationSupport   [2] IMPLICIT NULL OPTIONAL, 
+            ... }, 
+      ... } OPTIONAL, 
+   timestampOfLocationEstimate   [8] IMPLICIT OCTET STRING ( SIZE( 30 ) ) OPTIONAL
+}
+
+-- insert additional SS data types here
+
+END
