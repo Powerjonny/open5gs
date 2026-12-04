@@ -22,11 +22,24 @@ libasn1c_common_sources = files('''
     OPEN_TYPE.h
     OPEN_TYPE.c
     constr_CHOICE.h
+    ANY_ber.c
+    BOOLEAN_ber.c
+    INTEGER_ber.c
+    NULL_ber.c
+    NativeInteger_ber.c
+    OCTET_STRING_ber.c
+    asn_codecs_prim_ber.c
+    constr_CHOICE_ber.c
+    constr_SEQUENCE_OF_ber.c
+    constr_SEQUENCE_ber.c
+    constr_SET_OF_ber.c
+    OPEN_TYPE_ber.c
     ENUMERATED.h
     ENUMERATED.c
     GraphicString.h
     GraphicString.c
     GeneralizedTime.c
+    GeneralizedTime_ber.c
     GeneralizedTime.h
     GeneralizedTime_print.c
     GeneralizedTime_rfill.c
@@ -92,6 +105,8 @@ libasn1c_common_sources = files('''
     constr_TYPE.c
     constraints.h
     constraints.c
+    ber_decoder.c
+    der_encoder.c
     per_decoder.h
     per_encoder.h
     per_support.h
@@ -164,8 +179,7 @@ libasn1c_common_sources = files('''
     constr_SET_OF_rfill.c
 '''.split())
 
-libasn1c_common_cc_flags = ['-DASN_DISABLE_BER_SUPPORT',
-                            '-DASN_DISABLE_XER_SUPPORT',
+libasn1c_common_cc_flags = ['-DASN_DISABLE_XER_SUPPORT',
                             '-DASN_DISABLE_OER_SUPPORT',
                             '-DASN_DISABLE_JER_SUPPORT']
 

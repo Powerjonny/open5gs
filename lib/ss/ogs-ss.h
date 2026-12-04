@@ -49,6 +49,9 @@
 #include "SS_ReturnResultProblem.h"
 #include "SS_asn_constant.h"
 
+#include "asn1c/util/conv.h"
+#include "asn1c/util/message.h"
+
 #define OGS_SS_INSIDE
 
 #include "ss/types.h"

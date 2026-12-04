@@ -64,13 +64,12 @@ int ogs_ss_decode(ogs_ss_message_t *message, ogs_pkbuf_t *pkbuf)
 
         /* RELEASE COMPLETE message (TS 24.080, 2.5) */
         case SS_MESSAGE_TYPE_PS_RELEASE_COMPLETE:
-            if(pkbuf->len == 2)
+            if(!pkbuf->len)
             {
                 ogs_debug("RELEASE COMPLETE message does not contain additional data.");
                 message->present = SS_MESSAGE_NOTHING_PRESENT;
                 break;
             }
-
             decoded += ogs_ss_decode_release_complete(message, pkbuf);
             break;
 

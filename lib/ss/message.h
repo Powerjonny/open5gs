@@ -32,6 +32,10 @@ extern "C" {
 
 /* Macros */
 #define SS_MESSAGE_SIZE_MAX 65535
+#define SS_COMPONENTS_MAX 8
+
+/* Forward declarations */
+struct SS_Component;
 
 /*
  * Transaction Identifier
@@ -172,6 +176,9 @@ typedef struct ogs_ss_message_s {
         ss_facility_t facility;
         ss_release_complete_t complete;
     } choice;
+
+    struct SS_Component components[SS_COMPONENTS_MAX]; // decoded components of (Extended) Facility IE
+    int num_components;
 } ogs_ss_message_t;
 
 /* Encoding/Decoding functions for SS messages */

@@ -1590,8 +1590,18 @@ upcfg:
 
             /* Try to decode the received LCS message */
             r = ogs_ss_decode(&lcs, pkbuf);
+            ogs_pkbuf_free(pkbuf);
 
-            //TODO:
+            if(r != ul_nas_transport->payload_container.length)
+            {
+                ogs_warn("[%s] Received LCS message could not be encoded completely (%d/%d B).", amf_ue->supi, r, ul_nas_transport->payload_container.length);
+            }
+            else
+            {
+                ogs_info("[%s] Received LCS message completely decoded (%d B) with %d components.", amf_ue->supi, r, lcs.num_components);
+            }
+
+            //TODO: Check message type and handle components
 
             break;
 
