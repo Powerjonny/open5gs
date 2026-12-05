@@ -1190,8 +1190,6 @@ static int gmm_handle_positioning_payload(amf_ue_t *amf_ue,
 	amf_upconfig_params_t upconfig;
 	ogs_sbi_discovery_option_t *discovery_option = NULL;
 
-    ogs_ss_message_t lcs;
-
 	ogs_assert(amf_ue);
 	ogs_assert(ul_nas_transport);
 
@@ -1588,20 +1586,7 @@ upcfg:
             ogs_pkbuf_put(pkbuf, ul_nas_transport->payload_container.length);
             memcpy(pkbuf->data, ul_nas_transport->payload_container.buffer, ul_nas_transport->payload_container.length);
 
-            /* Try to decode the received LCS message */
-            r = ogs_ss_decode(&lcs, pkbuf);
-            ogs_pkbuf_free(pkbuf);
-
-            if(r != ul_nas_transport->payload_container.length)
-            {
-                ogs_warn("[%s] Received LCS message could not be encoded completely (%d/%d B).", amf_ue->supi, r, ul_nas_transport->payload_container.length);
-            }
-            else
-            {
-                ogs_info("[%s] Received LCS message completely decoded (%d B) with %d components.", amf_ue->supi, r, lcs.num_components);
-            }
-
-            //TODO: Check message type and handle components
+            /* Pass created pkbuf to LCS state machine */
 
             break;
 

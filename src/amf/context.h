@@ -362,6 +362,7 @@ struct amf_ue_s {
     ogs_pool_id_t id;
 
     ogs_fsm_t sm;
+    ogs_fsm_t lcs_sm;
 
     struct {
         uint8_t message_type; /* Type of last specific NAS message received */
@@ -474,6 +475,7 @@ struct amf_ue_s {
 	bool lcs_upp;
 	bool lcs_notify;
 	bool mlcs_up;
+        bool ef5l; // ExtendedFacility IE for LCS
     } gmm_capability;
 
 #define SECURITY_CONTEXT_IS_VALID(__aMF) \
@@ -659,6 +661,7 @@ struct amf_ue_s {
         CLEAR_AMF_UE_TIMER((__aMF)->t3570); \
         CLEAR_AMF_UE_TIMER((__aMF)->mobile_reachable); \
         CLEAR_AMF_UE_TIMER((__aMF)->implicit_deregistration); \
+        CLEAR_AMF_UE_TIMER((__aMF)->lcs_session); \
     } while(0);
 #define CLEAR_AMF_UE_TIMER(__aMF_UE_TIMER) \
     do { \
@@ -672,8 +675,8 @@ struct amf_ue_s {
     struct {
         ogs_pkbuf_t     *pkbuf;
         ogs_timer_t     *timer;
-        uint32_t        retry_count;;
-    } t3513, t3522, t3550, t3555, t3560, t3570, mobile_reachable, implicit_deregistration;
+        uint32_t        retry_count;
+    } t3513, t3522, t3550, t3555, t3560, t3570, mobile_reachable, implicit_deregistration, lcs_session;
 
     /* UE Radio Capability */
     OCTET_STRING_t  ueRadioCapability;

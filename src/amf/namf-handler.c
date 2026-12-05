@@ -2566,7 +2566,7 @@ int amf_namf_comm_handle_up_notify(
 	{
 		case OpenAPI_up_connection_status_ESTABLISHED:
 			ogs_info("[%s] LCS-UP connection has been successfully established with LMF [%s].", ctx->supi, ctx->lmf_id);
-
+#ifdef OLD
 			//We create a new LR here and send a corresponding SBI request to the assigned LMF.
 			//FIXME: This is not compliant with the standard. We are doing this for testing purposes. :-)
 			{
@@ -2593,6 +2593,7 @@ int amf_namf_comm_handle_up_notify(
 	        	ogs_expect(r == OGS_OK);
     	    	ogs_assert(r != OGS_ERROR);
 			}
+#endif
 			break;
 
 		case OpenAPI_up_connection_status_RELEASED:

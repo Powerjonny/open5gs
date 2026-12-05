@@ -30,6 +30,11 @@ void amf_state_initial(ogs_fsm_t *s, amf_event_t *e);
 void amf_state_final(ogs_fsm_t *s, amf_event_t *e);
 void amf_state_operational(ogs_fsm_t *s, amf_event_t *e);
 
+void lcs_state_initial(ogs_fsm_t *s, amf_event_t *e);
+void lcs_state_final(ogs_fsm_t *s, amf_event_t *e);
+void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e);
+void lcs_state_operational(ogs_fsm_t *s, amf_event_t *e);
+
 void ngap_state_initial(ogs_fsm_t *s, amf_event_t *e);
 void ngap_state_final(ogs_fsm_t *s, amf_event_t *e);
 void ngap_state_operational(ogs_fsm_t *s, amf_event_t *e);

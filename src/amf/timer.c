@@ -47,6 +47,10 @@ static amf_timer_cfg_t g_amf_timer_cfg[MAX_NUM_OF_AMF_TIMER] = {
 
     [AMF_TIMER_NG_HOLDING] =
         { .have = true, .duration = ogs_time_from_sec(30) },
+
+    /* LCS Session duration until a new MO-LR must be received */
+    [AMF_TIMER_LCS_SESSION] =
+        { .have = true, .duration = ogs_time_from_sec(10) },
 };
 
 amf_timer_cfg_t *amf_timer_cfg(amf_timer_e id)
@@ -96,7 +100,9 @@ const char *amf_timer_get_name(int timer_id)
         return "AMF_TIMER_MOBILE_REACHABLE";
     case AMF_TIMER_IMPLICIT_DEREGISTRATION:
         return "AMF_TIMER_IMPLICIT_DEREGISTRATION";
-    default: 
+    case AMF_TIMER_LCS_SESSION:
+        return "AMF_TIMER_LCS_SESSION";
+    default:
         break;
     }
 
@@ -178,6 +184,26 @@ void amf_timer_ng_holding_timer_expire(void *data)
 
     e->h.timer_id = AMF_TIMER_NG_HOLDING;
     e->ran_ue_id = OGS_POINTER_TO_UINT(data);
+
+    rv = ogs_queue_push(ogs_app()->queue, e);
+    if (rv != OGS_OK) {
+        ogs_error("ogs_queue_push() failed:%d", (int)rv);
+        ogs_event_free(e);
+    }
+}
+
+void amf_timer_lcs_session_expire(void *data)
+{
+    int rv;
+    amf_event_t *e = NULL;
+
+    ogs_assert(data);
+
+    e = amf_event_new(AMF_EVENT_LCS_TIMER);
+    ogs_assert(e);
+
+    e->h.timer_id = AMF_TIMER_LCS_SESSION;
+    e->amf_ue_id = OGS_POINTER_TO_UINT(data);
 
     rv = ogs_queue_push(ogs_app()->queue, e);
     if (rv != OGS_OK) {

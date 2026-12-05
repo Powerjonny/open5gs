@@ -95,5 +95,13 @@ ogs_ss_encode(ogs_ss_message_t *message)
 void
 ogs_ss_free(ogs_ss_message_t *message)
 {
-    //TODO:
+    int i;
+
+    ogs_assert(message);
+
+    /* Free decoded components recursively */
+    for(i = 0; i < message->num_components; i++)
+    {
+        ogs_asn_free(&asn_DEF_SS_Component, message->components + i);
+    }
 }

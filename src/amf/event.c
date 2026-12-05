@@ -71,6 +71,12 @@ const char *amf_event_get_name(amf_event_t *e)
     case AMF_EVENT_5GSM_TIMER:
         return "AMF_EVENT_5GSM_TIMER";
 
+    case AMF_EVENT_LCS_MESSAGE:
+        return "AMF_EVENT_LCS_MESSAGE";
+
+    case AMF_EVENT_LCS_TIMER:
+        return "AMF_EVENT_LCS_TIMER";
+
     default:
         break;
     }

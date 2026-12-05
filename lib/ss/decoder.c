@@ -60,8 +60,7 @@ decodeComponents(uint8_t *buf, int size, ogs_ss_message_t *message)
 int
 ogs_ss_decode_register(ogs_ss_message_t *message, ogs_pkbuf_t *pkbuf)
 {
-    int decoded = 0, size, i;
-    ogs_pkbuf_t *tmp = NULL;
+    int decoded = 0, size;
 
     ogs_assert(message);
     ogs_assert(pkbuf);
@@ -71,6 +70,8 @@ ogs_ss_decode_register(ogs_ss_message_t *message, ogs_pkbuf_t *pkbuf)
         ogs_error("REGISTER message body is too short.");
         return 0;
     }
+
+    message->present = SS_MESSAGE_REGISTER_UE_TO_NETWORK_PRESENT;
 
     /* Facility IE (mandatory) */
     size = 2;
@@ -121,7 +122,7 @@ ogs_ss_decode_register(ogs_ss_message_t *message, ogs_pkbuf_t *pkbuf)
                 message->choice.register_ue.presencemask |= SS_REGISTER_UE_TO_NETWORK_EXTENDED_FACILITY_PRESENT;
 
                 message->choice.register_ue.extfacility.length = ntohs(message->choice.register_ue.extfacility.length); //network byte order
-                if(message->choice.register_ue.extfacility.length > pkbuf->data)
+                if(message->choice.register_ue.extfacility.length > pkbuf->len)
                 {
                     ogs_error("ExtendedFacility IE is too short (%d < %d).", pkbuf->len, message->choice.register_ue.extfacility.length);
                     return decoded;
@@ -157,6 +158,16 @@ ogs_ss_decode_facility(ogs_ss_message_t *message, ogs_pkbuf_t *pkbuf)
     ogs_assert(message);
     ogs_assert(pkbuf);
 
+    if(pkbuf->len < 2)
+    {
+        ogs_error("FACILITY message body is too short.");
+        return 0;
+    }
+
+    message->present = SS_MESSAGE_FACILITY_PRESENT;
+
+    //TODO
+
     return decoded;
 }
 
@@ -167,6 +178,16 @@ ogs_ss_decode_release_complete(ogs_ss_message_t *message, ogs_pkbuf_t *pkbuf)
 
     ogs_assert(message);
     ogs_assert(pkbuf);
+
+    if(pkbuf->len < 2)
+    {
+        ogs_error("RELEASE COMPLETE message body is too short.");
+        return 0;
+    }
+
+    message->present = SS_MESSAGE_RELEASE_COMPLETE_PRESENT;
+
+    //TODO
 
     return decoded;
 }

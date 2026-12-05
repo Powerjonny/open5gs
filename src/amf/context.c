@@ -1702,6 +1702,15 @@ amf_ue_t *amf_ue_add(ran_ue_t *ran_ue)
         return NULL;
     }
     amf_ue->implicit_deregistration.pkbuf = NULL;
+    amf_ue->lcs_session.timer = ogs_timer_add(
+            ogs_app()->timer_mgr, amf_timer_lcs_session_expire,
+            OGS_UINT_TO_POINTER(amf_ue->id));
+    if (!amf_ue->lcs_session.timer) {
+        ogs_error("ogs_timer_add() failed");
+        ogs_pool_id_free(&amf_ue_pool, amf_ue);
+        return NULL;
+    }
+    amf_ue->lcs_session.pkbuf = NULL;
 
     /* SBI Type */
     amf_ue->sbi.type = OGS_SBI_OBJ_UE_TYPE;
@@ -1812,6 +1821,7 @@ void amf_ue_remove(amf_ue_t *amf_ue)
     ogs_timer_delete(amf_ue->t3570.timer);
     ogs_timer_delete(amf_ue->mobile_reachable.timer);
     ogs_timer_delete(amf_ue->implicit_deregistration.timer);
+    ogs_timer_delete(amf_ue->lcs_session.timer);
 
     /* Free SBI object memory */
     if (ogs_list_count(&amf_ue->sbi.xact_list))
@@ -1849,6 +1859,11 @@ void amf_ue_fsm_init(amf_ue_t *amf_ue)
     memset(&e, 0, sizeof(e));
     e.amf_ue_id = amf_ue->id;
     ogs_fsm_init(&amf_ue->sm, gmm_state_initial, gmm_state_final, &e);
+
+    /* LCS state machine */
+    memset(&e, 0, sizeof(e));
+    e.amf_ue_id = amf_ue->id;
+    ogs_fsm_init(&amf_ue->lcs_sm, lcs_state_initial, lcs_state_final, &e);
 }
 
 void amf_ue_fsm_fini(amf_ue_t *amf_ue)
@@ -1860,6 +1875,11 @@ void amf_ue_fsm_fini(amf_ue_t *amf_ue)
     memset(&e, 0, sizeof(e));
     e.amf_ue_id = amf_ue->id;
     ogs_fsm_fini(&amf_ue->sm, &e);
+
+    /* LCS state machine */
+    memset(&e, 0, sizeof(e));
+    e.amf_ue_id = amf_ue->id;
+    ogs_fsm_fini(&amf_ue->lcs_sm, &e);
 }
 
 amf_ue_t *amf_ue_find_by_guti(ogs_nas_5gs_guti_t *guti)

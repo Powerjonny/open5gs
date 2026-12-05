@@ -1453,6 +1453,18 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
         ogs_fsm_dispatch(&amf_ue->sm, e);
         break;
 
+    case AMF_EVENT_LCS_MESSAGE:
+    case AMF_EVENT_LCS_TIMER:
+        amf_ue = amf_ue_find_by_id(e->amf_ue_id);
+        if (!amf_ue) {
+            ogs_error("UE(amf_ue) Context has already been removed");
+            break;
+        }
+
+        ogs_assert(OGS_FSM_STATE(&amf_ue->sm));
+        ogs_fsm_dispatch(&amf_ue->lcs_sm, e);
+        break;
+
     default:
         ogs_error("No handler for event %s", amf_event_get_name(e));
         break;
