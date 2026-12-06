@@ -17,7 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #include "context.h"
-//#include "ngap-build.h"
+#include "sbi-path.h"
+#include "nlmf-build.h"
 //#include "ngap-handler.h"
 //#include "ngap-path.h"
 
@@ -44,9 +45,11 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
     ogs_ss_message_t message;
     amf_ue_t *amf_ue;
     ogs_pkbuf_t *pkbuf = NULL;
+    ogs_sbi_nf_instance_t *nf = NULL;
+    amf_location_request_t *location_request = NULL;
 
     SS_Invoke_t *invoke = NULL;
-    SS_LCS_MOLRArg_t molr;
+    SS_LCS_MOLRArg_t *molr = NULL;
 
     ogs_assert(s);
     ogs_assert(e);
@@ -92,7 +95,7 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                        !message.num_components)
                     {
                         ogs_error("[%s] REGISTER message is invalid.", amf_ue->supi);
-                        //TODO: Send a NAS error message back to UE
+                        //TODO: Send a SS error message back to UE
                         break;
                     }
 
@@ -106,7 +109,7 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                     if(message.components[0].present != SS_Component_PR_invoke)
                     {
                         ogs_warn("[%s] Only REGISTER message with an invoke components is currently handled.", amf_ue->supi);
-                        //TODO: Send a NAS error message back to UE
+                        //TODO: Send a SS error message back to UE
                         break;
                     }
                     invoke = message.components[0].choice.invoke;
@@ -116,7 +119,7 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                     if(invoke->opCode.present != SS_MAP_OPERATION_PR_localValue)
                     {
                         ogs_warn("[%s] REGISTER(invoke) message operation is currently not supported.", amf_ue->supi);
-                        //TODO: Send a NAS error message back to UE
+                        //TODO: Send a SS error message back to UE
                         break;
                     }
 
@@ -143,11 +146,14 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                             memcpy(pkbuf->data, invoke->invokeparameter->buf, invoke->invokeparameter->size);
 
                             /* Decoding included MOLRArg parameter */
-                            rv = ogs_asn_decode_ber(&asn_DEF_SS_LCS_MOLRArg, (void*) &molr, sizeof(SS_LCS_MOLRArg_t), pkbuf);
+                            molr = ogs_calloc(1, sizeof(SS_LCS_MOLRArg_t));
+                            ogs_assert(molr);
+                            rv = ogs_asn_decode_ber(&asn_DEF_SS_LCS_MOLRArg, (void*) molr, sizeof(SS_LCS_MOLRArg_t), pkbuf);
                             if(rv != OGS_OK)
                             {
                                 ogs_error("[%s] Decoding of MO-LR parameter (%d B) failed.", amf_ue->supi, invoke->invokeparameter->size);
                                 ogs_pkbuf_free(pkbuf);
+                                ogs_free(molr);
                                 break;
                             }
 
@@ -158,9 +164,101 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                             ogs_pkbuf_free(pkbuf);
                             pkbuf = NULL;
 
-                            /* TODO: Process MO-LR and create a new LR if needed. */
-                            
+                            /* Process MO-LR and create a new LR if needed. */
+                            switch(molr->molr_Type)
+                            {
+                                case SS_LCS_MOLRArg__molr_Type_locationEstimate:
+                                    /*
+                                     * TS 23.273, 6.2, step 2:
+                                     *
+                                     * If the UE is requesting its own location or that its own location is sent to
+                                     * an LCS client or AF, this message carries LCS requested QoS information (...),
+                                     * the requested maximum age of location, the requested type of location (...),
+                                     * and optionally for a current location, a scheduled location time.
+                                     */
+                                    if(!molr->lcs_QoS || !molr->locationType)
+                                    {
+                                        ogs_error("[%s] LCS QoS and/or location type is missing in MO-LR.", amf_ue->supi);
+                                        break;
+                                    }
 
+                                    /*
+                                     * [...] If the UE i requesting that its location be sent to an LCS client, the message
+                                     * shall include the identity of the LCS client or the AF, and may include the address
+                                     * of the address of the GMLC through which the LCS client or AF (via NEF) should be
+                                     * accessed. In addition, a Service Type indicates which MO-LR service of the LCS client
+                                     * is requested by the UE may be included. The message also may include a pseudonym
+                                     * indicator to indicate a pseudonym should be assigned by the network and transferred
+                                     * to the LCS client as the UE's identity.
+                                     */
+                                    if(molr->lcsClientExternalID)
+                                    {
+                                        //TODO: implement forwarding to an LCS client via GMLC
+                                        ogs_error("[%s] Forwarding of the UE's location to an LCS client or AF is currently not implemented.", amf_ue->supi);
+                                        break;
+                                    }
+
+                                    /*
+                                     * [...] If the requested type of location is "current or last known location" and the
+                                     * requested maximum age of location information is available, the AMF verifies whether
+                                     * it stores the previously obtained location estimate and related timestamp (if available)
+                                     * of the target UE. If the AMF stores the location estimate and the related timestamp (...),
+                                     * and the location estimate satisfies the requested accuracy and the maximum age of the
+                                     * location, the AMF skips steps 3 - 6 (no DetermineLocation service of a LMF is used).
+                                     */
+                                    if(molr->locationType->locationEstimateType == SS_LCS_MOLRArg__locationType__locationEstimateType_currentOrLastKnownLocation &&
+                                       molr->ageOfLocationInfo)
+                                    {
+                                        //TODO: Implement storing of last LR result of this UE and then check if we can skip LMF usage.
+                                        ogs_warn("[%s] Storage of last UE location is currently missing. Determine new position instead.", amf_ue->supi);
+                                    }
+
+                                    /*
+                                     * Looking for a suitable LMF instance via NRF. Then:
+                                     * Create a new location request and store the MO-LR data in its context.
+                                     */
+                                    ogs_list_for_each(&ogs_sbi_self()->nf_instance_list, nf) {
+                                        ogs_assert(nf);
+
+                                        if(nf->nf_type == OpenAPI_nf_type_LMF && nf->nf_status == OpenAPI_nf_status_REGISTERED)
+                                        {
+                                            location_request = amf_create_location_request(amf_ue->supi, nf, LOCATION_REQUEST_MOBILE_ORIGINATED, molr);
+                                            break;
+                                        }
+                                    }
+
+                                    if(!location_request)
+                                    {
+                                        ogs_error("[%s] No LMF for determining UE's current location found.", amf_ue->supi);
+                                        //TODO: Send ReturnError SS message with cause SS_GSMMAPLocalErrorcode_systemFailure back to UE.
+                                    }
+
+                                    /* Invoke DetermineLocation service towards selected LMF */
+                                    ogs_sbi_discovery_option_t *discovery_option = ogs_sbi_discovery_option_new();
+                                    ogs_assert(discovery_option);
+                                    ogs_sbi_discovery_option_set_target_nf_instance_id(discovery_option, location_request->lmf_id);
+
+                                    rv = amf_ue_sbi_discover_and_send(OGS_SBI_SERVICE_TYPE_NLMF_LOC, discovery_option, amf_nlmf_build_determine_location_request, amf_ue, 0, (void*)location_request);
+                                    ogs_expect(rv == OGS_OK);
+                                    ogs_assert(rv != OGS_ERROR);
+
+                                    //TODO: Handling of Invoke ID and Transaction ID (SS message header) is unclear/open.
+
+                                    break;
+
+                                case SS_LCS_MOLRArg__molr_Type_assistanceData:
+                                    ogs_warn("[%s] Requesting Assistance Data via MO-LR is currently not supported.", amf_ue->supi);
+                                    break;
+
+                                default:
+                                    ogs_warn("[%s] MO-LR type (%.2lx) is not supported.", amf_ue->supi, molr->molr_Type);
+                            }
+
+                            /* Free decoded MOLRArg parameter */
+                            if(molr)
+                            {
+                                ogs_asn_free(&asn_DEF_SS_LCS_MOLRArg, (void*) molr);
+                            }
                             break;
 
                         default:

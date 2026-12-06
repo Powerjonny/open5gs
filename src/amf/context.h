@@ -1192,7 +1192,7 @@ int amf_find_lcs_up_context_by_supi(const char *supi, ogs_list_t *ctx_list);
 lcs_up_context_t* amf_find_lcs_up_context_by_supi_nfid(const char *supi, const char *lmf_id);
 
 /* Location Request management */
-amf_location_request_t* amf_create_location_request(const char *supi, ogs_sbi_nf_instance_t *lmf, ogs_location_request_type_t type);
+amf_location_request_t* amf_create_location_request(const char *supi, ogs_sbi_nf_instance_t *lmf, ogs_location_request_type_t type, void *data);
 void amf_remove_location_request(amf_location_request_t *location_request);
 amf_location_request_t* amf_find_location_request_by_id(ogs_pool_id_t id);
 

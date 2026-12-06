@@ -3577,7 +3577,7 @@ int amf_find_lcs_up_context_by_supi(const char *supi, ogs_list_t *ctx_list)
 }
 
 amf_location_request_t*
-amf_create_location_request(const char *supi, ogs_sbi_nf_instance_t *lmf, ogs_location_request_type_t type)
+amf_create_location_request(const char *supi, ogs_sbi_nf_instance_t *lmf, ogs_location_request_type_t type, void *data)
 {
 	amf_location_request_t *location_request = NULL;
 
@@ -3606,6 +3606,13 @@ amf_create_location_request(const char *supi, ogs_sbi_nf_instance_t *lmf, ogs_lo
 	ogs_assert(location_request->lmf_id);
 	location_request->type = type;
 
+    /* Adding MO-LR data if required*/
+    if(type == LOCATION_REQUEST_MOBILE_ORIGINATED)
+    {
+        ogs_assert(data);
+        location_request->molr = (SS_LCS_MOLRArg_t*) data;
+    }
+
     /* Adding to AMF's internal list */
     ogs_list_add(&self.location_request_list, location_request);
 
@@ -3630,6 +3637,12 @@ amf_remove_location_request(amf_location_request_t *location_request)
 	{
 		ogs_free(location_request->lmf_id);
 	}
+
+    if(location_request->molr)
+    {
+        ogs_asn_free(&asn_DEF_SS_LCS_MOLRArg, (void*) location_request->molr);
+        ogs_free(location_request->molr);
+    }
 
     ogs_pool_id_free(&amf_location_request_pool, location_request);
 }
