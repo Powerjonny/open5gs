@@ -104,4 +104,5 @@ ogs_ss_free(ogs_ss_message_t *message)
     {
         ogs_asn_free(&asn_DEF_SS_Component, message->components + i);
     }
+    message->num_components = 0;
 }

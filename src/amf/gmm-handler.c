@@ -1190,6 +1190,8 @@ static int gmm_handle_positioning_payload(amf_ue_t *amf_ue,
 	amf_upconfig_params_t upconfig;
 	ogs_sbi_discovery_option_t *discovery_option = NULL;
 
+    amf_event_t *e = NULL;
+
 	ogs_assert(amf_ue);
 	ogs_assert(ul_nas_transport);
 
@@ -1587,6 +1589,20 @@ upcfg:
             memcpy(pkbuf->data, ul_nas_transport->payload_container.buffer, ul_nas_transport->payload_container.length);
 
             /* Pass created pkbuf to LCS state machine */
+            e = amf_event_new(AMF_EVENT_LCS_MESSAGE);
+            ogs_assert(e);
+            e->amf_ue_id = amf_ue->id;
+            e->pkbuf = pkbuf;
+
+            r = ogs_queue_push(ogs_app()->queue, e);
+            if (r != OGS_OK) {
+                ogs_error("ogs_queue_push() failed:%d", (int)r);
+                ogs_pkbuf_free(e->pkbuf);
+                ogs_event_free(e);
+
+                err_cause = OGS_5GMM_CAUSE_PAYLOAD_WAS_NOT_FORWARDED;
+                goto err;
+            }
 
             break;
 
