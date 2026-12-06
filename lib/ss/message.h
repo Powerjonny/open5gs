@@ -32,7 +32,7 @@ extern "C" {
 
 /* Macros */
 #define SS_MESSAGE_SIZE_MAX 65535
-#define SS_COMPONENTS_MAX 8
+#define SS_COMPONENTS_MAX 1 /* TS 24.080, 3.6 allows multiple components. We limit it to 1 for specific LCS! */
 
 /* Forward declarations */
 struct SS_Component;

@@ -166,7 +166,56 @@ ogs_ss_decode_facility(ogs_ss_message_t *message, ogs_pkbuf_t *pkbuf)
 
     message->present = SS_MESSAGE_FACILITY_PRESENT;
 
-    //TODO
+    /* Facility IE (mandatory, LV) */
+    size = 1; // TS 24.080, 2.3 says that the Facility IE shall be empty and ignored when ExtendedFacility IE is present. But it is a LV type: length = 0 means just 1 octet not 2, as specified in Table 2.2.
+    ogs_assert(ogs_pkbuf_pull(pkbuf, size));
+    memcpy(&message->choice.facility.facility.length, pkbuf->data - size, size);
+    decoded += size;
+
+    if(pkbuf->len < message->choice.register_ue.facility.length)
+    {
+        ogs_error("Facility IE is too short.");
+        return decoded;
+    }
+    size = message->choice.register_ue.facility.length;
+
+    if(size)
+    {
+        ogs_assert(ogs_pkbuf_pull(pkbuf, size));
+        memcpy(message->choice.facility.facility.components, pkbuf->data - size, size);
+        decoded += size;
+
+        /* Decode included component(s) */
+        decodeComponents(message->choice.facility.facility.components, size, message);
+    }
+
+    /* ExtendedFacility IE can be included */
+    if(pkbuf->len >= 3 && pkbuf->data[0] == SS_EXTENDED_FACILITY_IEI)
+    {
+        size = 3;
+        ogs_assert(ogs_pkbuf_pull(pkbuf, size));
+        memcpy(&message->choice.facility.extfacility, pkbuf->data - size, size);
+        decoded += size;
+
+        message->choice.facility.presencemask |= SS_FACILITY_EXTENDED_FACILITY_PRESENT;
+        message->choice.facility.extfacility.length = ntohs(message->choice.facility.extfacility.length); //network byte order
+        if(message->choice.facility.extfacility.length > pkbuf->len)
+        {
+            ogs_error("ExtendedFacility IE is too short (%d < %d).", pkbuf->len, message->choice.facility.extfacility.length);
+            return decoded;
+        }
+
+        size = message->choice.facility.extfacility.length;
+        if(size)
+        {
+           ogs_assert(ogs_pkbuf_pull(pkbuf, size));
+           memcpy(message->choice.facility.extfacility.components, pkbuf->data - size, size);
+           decoded += size;
+
+           /* ASN.1 BER decoding of included component(s) */
+           decodeComponents(message->choice.facility.extfacility.components, size, message);
+        }
+    }
 
     return decoded;
 }
