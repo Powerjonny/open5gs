@@ -41,7 +41,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InputData'
+              $ref: '#/components/schemas/InputDataG'
         required: true
       responses:
         '200':
@@ -49,7 +49,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/LocationDataExt'
+                $ref: '#/components/schemas/LocationDataExtG'
         '307':
           $ref: 'TS29571_CommonData.yaml#/components/responses/307'
         '308':
@@ -91,7 +91,7 @@ paths:
                 content:
                   application/json:
                     schema:
-                      $ref: '#/components/schemas/EventNotifyDataExt'
+                      $ref: '#/components/schemas/EventNotifyDataGExt'
               responses:
                 '204':
                   description: Expected response to a valid notification
@@ -133,7 +133,7 @@ paths:
                 content:
                   application/json:
                     schema:
-                      $ref: '#/components/schemas/EventNotifyDataExt'
+                      $ref: '#/components/schemas/EventNotifyDataGExt'
               responses:
                 '204':
                   description: Expected response to a valid notification
@@ -184,7 +184,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CancelLocData'
+              $ref: '#/components/schemas/CancelLocDataG'
         required: true
       responses:
         '204':
@@ -443,7 +443,7 @@ components:
 #
 # COMPLEX TYPES
 #
-    InputData:
+    InputDataG:
       description: Contains the input parameters in ProvideLocation service operation
       type: object
       required:
@@ -521,8 +521,7 @@ components:
         evtRptExpectedArea:
           $ref: 'TS29572_Nlmf_Location.yaml#/components/schemas/GeographicArea'
         reportingInd:
-          allOf:
-            - $ref: '#/components/schemas/ReportingInd'
+          $ref: '#/components/schemas/ReportingIndG'
           default: INSIDE_REPORTING
         integrityRequirements:
           $ref: '#/components/schemas/IntegrityRequirements'
@@ -536,7 +535,7 @@ components:
         relatedUes:
           type: array
           items:
-            $ref: '#/components/schemas/RelatedUe'
+            $ref: '#/components/schemas/RelatedUeG'
           minItems: 1
         mappedQoSEps:
           $ref: 'TS29572_Nlmf_Location.yaml#/components/schemas/MappedLocationQoSEps'
@@ -551,15 +550,15 @@ components:
           enum:
             - true
 
-    LocationDataExt:
+    LocationDataExtG:
       description: Extended Location Data for UEs
       allOf:
-        - $ref: '#/components/schemas/LocationData'
+        - $ref: '#/components/schemas/LocationDataG'
         - $ref: '#/components/schemas/AddLocationDatas'
 
 
 
-    LocationData:
+    LocationDataG:
       description: Contains the response parameters in ProvideLocation service operation
       type: object
       properties:
@@ -625,9 +624,9 @@ components:
         relativeVelocity:
           $ref: 'TS29572_Nlmf_Location.yaml#/components/schemas/VelocityEstimate'
         integrityResult:
-          $ref: '#/components/schemas/IntegrityResult'
+          $ref: '#/components/schemas/IntegrityResultG'
 
-    CancelLocData:
+    CancelLocDataG:
       description: Contains the input parameters in CancelLocation service operation
       type: object
       required:
@@ -695,7 +694,7 @@ components:
         lcsServiceType:
           $ref: '#/components/schemas/LcsServiceTypeId'
 
-    EventNotifyData:
+    EventNotifyDataG:
       description: >
         Contains the input parameters for the target UE in EventNotify Notification 
         service operation
@@ -747,7 +746,7 @@ components:
         accuracyFulfilmentIndicator:
           $ref: 'TS29572_Nlmf_Location.yaml#/components/schemas/AccuracyFulfilmentIndicator'
         failureCause:
-          $ref: '#/components/schemas/FailureCause'
+          $ref: '#/components/schemas/FailureCauseG'
         achievedQos:
           $ref: 'TS29572_Nlmf_Location.yaml#/components/schemas/MinorLocationQoS'
         haGnssMetrics:
@@ -769,7 +768,7 @@ components:
         relativeVelocity:
           $ref: 'TS29572_Nlmf_Location.yaml#/components/schemas/VelocityEstimate'
         integrityResult:
-          $ref: '#/components/schemas/IntegrityResult'
+          $ref: '#/components/schemas/IntegrityResultG'
         nrppaPeriodicInd:
           type: boolean
           enum:
@@ -835,10 +834,10 @@ components:
         supi:
           $ref: 'TS29571_CommonData.yaml#/components/schemas/Supi'
 
-    EventNotifyDataExt:
+    EventNotifyDataGExt:
       description: Extended Event Notify Data for UEs of a target group
       allOf:
-        - $ref: '#/components/schemas/EventNotifyData'
+        - $ref: '#/components/schemas/EventNotifyDataG'
         - $ref: '#/components/schemas/EventNotifyDataAdditionalInfo'
 
     EventNotifyDataAdditionalInfo:
@@ -848,7 +847,7 @@ components:
         addEventDataList:
           type: array
           items:
-            $ref: '#/components/schemas/EventNotifyData'
+            $ref: '#/components/schemas/EventNotifyDataG'
           minItems: 1
 
     AreaEventInfoAddition:
@@ -916,7 +915,7 @@ components:
         evtRptCountCriteria:
           type: integer
 
-    RelatedUe:
+    RelatedUeG:
       description: Related UE Information
       type: object
       required:
@@ -976,12 +975,12 @@ components:
         verticalProtectionLevel:
           $ref: '#/components/schemas/VerticalProtectionLevel'
 
-    IntegrityResult:
+    IntegrityResultG:
       description: Integrity Result.
       type: object
       properties:
         computingEntity:
-          $ref: '#/components/schemas/IntegrityComputingEntity'
+          $ref: '#/components/schemas/IntegrityComputingEntityG'
         protectionLevel:
           $ref: '#/components/schemas/IntegrityProtectionLevel'
         integrityReqMetInd:
@@ -1014,7 +1013,7 @@ components:
       description: Contains one or more LocationData
       type: array
       items:
-        $ref: '#/components/schemas/LocationData'
+        $ref: '#/components/schemas/LocationDataG'
       minItems: 1
 
 #
@@ -1061,65 +1060,65 @@ components:
 # ENUMS
 #
     PseudonymIndicator:
-      anyOf:
-        - type: string
+#      anyOf:
+#        - type: string
           enum:
             - PSEUDONYM_REQUESTED
             - PSEUDONYM_NOT_REQUESTED
-        - type: string
-          description: >
-            This string provides forward-compatibility with future
-            extensions to the enumeration but is not used to encode
-            content defined in the present version of this API.
-      description: |
-        It defines if a pseudonym is requested.
-        Possible values are:
-        - PSEUDONYM_REQUESTED: Pseudonym is requested.
-        - PSEUDONYM_NOT_REQUESTED: Pseudonym is not requested.
+#        - type: string
+#          description: >
+#            This string provides forward-compatibility with future
+#            extensions to the enumeration but is not used to encode
+#            content defined in the present version of this API.
+#      description: |
+#        It defines if a pseudonym is requested.
+#        Possible values are:
+#        - PSEUDONYM_REQUESTED: Pseudonym is requested.
+#        - PSEUDONYM_NOT_REQUESTED: Pseudonym is not requested.
 
     LocationRequestType:
-      anyOf:
-        - type: string
+#      anyOf:
+#        - type: string
           enum:
             - NI_LR
             - MT_LR
             - MO_LR
-        - type: string
-          description: >
-            This string provides forward-compatibility with future
-            extensions to the enumeration but is not used to encode
-            content defined in the present version of this API.
-      description: |
-        It indicates the location request type.
-        Possible values are:
-        - NI_LR: Network induced location request.
-        - MT_LR: Mobile terminated location request.
-        - MO_LR: Mobile originated location request.
+#        - type: string
+#          description: >
+#            This string provides forward-compatibility with future
+#            extensions to the enumeration but is not used to encode
+#            content defined in the present version of this API.
+#      description: |
+#        It indicates the location request type.
+#        Possible values are:
+#        - NI_LR: Network induced location request.
+#        - MT_LR: Mobile terminated location request.
+#        - MO_LR: Mobile originated location request.
 
     LocationTypeRequested:
-      anyOf:
-        - type: string
+#      anyOf:
+#        - type: string
           enum:
             - CURRENT_LOCATION
             - CURRENT_OR_LAST_KNOWN_LOCATION
             - INITIAL_LOCATION
             - NOTIFICATION_VERIFICATION_ONLY
-        - type: string
-          description: >
-            This string provides forward-compatibility with future
-            extensions to the enumeration but is not used to encode
-            content defined in the present version of this API.
-      description: |
-        Contains the location type requested by the LCS client.
-        Possible values are:
-        - CURRENT_LOCATION: Requesting the current location of the target UE.
-        - CURRENT_OR_LAST_KNOWN_LOCATION: Requesting the current or last known location.
-        - INITIAL_LOCATION: Requesting the initial location of the target UE.
-        - NOTIFICATION_VERIFICATION_ONLY: Requesting notification verification only.
+#        - type: string
+#          description: >
+#            This string provides forward-compatibility with future
+#            extensions to the enumeration but is not used to encode
+#            content defined in the present version of this API.
+#      description: |
+#        Contains the location type requested by the LCS client.
+#        Possible values are:
+#        - CURRENT_LOCATION: Requesting the current location of the target UE.
+#        - CURRENT_OR_LAST_KNOWN_LOCATION: Requesting the current or last known location.
+#        - INITIAL_LOCATION: Requesting the initial location of the target UE.
+#        - NOTIFICATION_VERIFICATION_ONLY: Requesting notification verification only.
 
     EventNotifyDataType:
-      anyOf:
-        - type: string
+#      anyOf:
+#        - type: string
           enum:
             - UE_AVAILABLE
             - PERIODIC
@@ -1134,99 +1133,99 @@ components:
             - 5GC_MT_LR
             - DIRECT_REPORT_EVENT
             - CUMULATIVE_EVENT_REPORT
-        - type: string
-          description: >
-            This string provides forward-compatibility with future
-            extensions to the enumeration but is not used to encode
-            content defined in the present version of this API.
-      description: |
-        Contains the type of event that triggers event notification.
-        Possible values are:
-        - UE_AVAILABLE: UE available event.
-        - PERIODIC: Periodic event.
-        - ENTERING_INTO_AREA: Entering area event.
-        - LEAVING_FROM_AREA: Leaving area event.
-        - BEING_INSIDE_AREA: Being inside area event.
-        - MOTION: Motion event.
-        - MAXIMUM_INTERVAL_EXPIRATION_EVENT: Expiration of maximum reporting interval event.
-        - LOCATION_CANCELLATION_EVENT: Cancellation of location reporting event.
-        - ACTIVATION_OF_DEFERRED_LOCATION: Deferred location request activated.
-        - UE_MOBILITY_FOR_DEFERRED_LOCATION: Mobility of the target UE to a different NF.
-        - 5GC_MT_LR: Report of immediate 5GC MT location.
-        - DIRECT_REPORT_EVENT: Direct location reporting event.
-        - CUMULATIVE_EVENT_REPORT: Cumulative event report for events reported.
+#        - type: string
+#          description: >
+#            This string provides forward-compatibility with future
+#            extensions to the enumeration but is not used to encode
+#            content defined in the present version of this API.
+#      description: |
+#        Contains the type of event that triggers event notification.
+#        Possible values are:
+#        - UE_AVAILABLE: UE available event.
+#        - PERIODIC: Periodic event.
+#        - ENTERING_INTO_AREA: Entering area event.
+#        - LEAVING_FROM_AREA: Leaving area event.
+#        - BEING_INSIDE_AREA: Being inside area event.
+#        - MOTION: Motion event.
+#        - MAXIMUM_INTERVAL_EXPIRATION_EVENT: Expiration of maximum reporting interval event.
+#        - LOCATION_CANCELLATION_EVENT: Cancellation of location reporting event.
+#        - ACTIVATION_OF_DEFERRED_LOCATION: Deferred location request activated.
+#        - UE_MOBILITY_FOR_DEFERRED_LOCATION: Mobility of the target UE to a different NF.
+#        - 5GC_MT_LR: Report of immediate 5GC MT location.
+#        - DIRECT_REPORT_EVENT: Direct location reporting event.
+#        - CUMULATIVE_EVENT_REPORT: Cumulative event report for events reported.
 
-    FailureCause:
-      anyOf:
-        - type: string
+    FailureCauseG:
+#      anyOf:
+#        - type: string
           enum:
             - POSITIONING_DENIED
             - UNSUPPORTED_BY_UE
             - NOT_REGISTED_UE
             - UNSPECIFIED
-        - type: string
-          description: >
-            This string provides forward-compatibility with future
-            extensions to the enumeration but is not used to encode
-            content defined in the present version of this API.
-      description: |
-        Positioning failure cause.
-        Possible values are:
-        - POSITIONING_DENIED: Positioning is denied.
-        - UNSUPPORTED_BY_UE: Positioning is not supported by UE.
-        - NOT_REGISTED_UE: UE doesn't register.
-        - UNSPECIFIED: Unspecified.
+#        - type: string
+#          description: >
+#            This string provides forward-compatibility with future
+#            extensions to the enumeration but is not used to encode
+#            content defined in the present version of this API.
+#      description: |
+#        Positioning failure cause.
+#        Possible values are:
+#        - POSITIONING_DENIED: Positioning is denied.
+#        - UNSUPPORTED_BY_UE: Positioning is not supported by UE.
+#        - NOT_REGISTED_UE: UE doesn't register.
+#        - UNSPECIFIED: Unspecified.
 
     SuccessType:
-      anyOf:
-        - type: string
+#      anyOf:
+#        - type: string
           enum:
             - SUCCESS_COMPLETELY
             - SUCCESS_PARTIALLY
-        - type: string
-          description: >
-            This string provides forward-compatibility with future
-            extensions to the enumeration but is not used to encode
-            content defined in the present version of this API.
-      description: |
-        Success Type to indicate full or partial success.
-        Possible values are:
-        - SUCCESS_COMPLETELY: It is completely successful.
-        - SUCCESS_PARTIALLY: It is partially successful.
+#        - type: string
+#          description: >
+#            This string provides forward-compatibility with future
+#            extensions to the enumeration but is not used to encode
+#            content defined in the present version of this API.
+#      description: |
+#        Success Type to indicate full or partial success.
+#        Possible values are:
+#        - SUCCESS_COMPLETELY: It is completely successful.
+#        - SUCCESS_PARTIALLY: It is partially successful.
 
-    ReportingInd:
-      anyOf:
-        - type: string
+    ReportingIndG:
+#      anyOf:
+#        - type: string
           enum:
             - INSIDE_REPORTING
             - OUTSIDE_REPORTING
-        - type: string
-          description: >
-            This string provides forward-compatibility with future
-            extensions to the enumeration but is not used to encode
-            content defined in the present version of this API.
-      description: |
-        Indicates whether the UE is allowed to generate and send the event report inside or outside
-        the event report allowed(expected) area.
-        Possible values are:
-        - INSIDE_REPORTING: Reporting when UE is inside the event report allowed/expected area.
-        - OUTSIDE_REPORTING: Reporting when UE is outside the event report allowed/expected area.
+#        - type: string
+#          description: >
+#            This string provides forward-compatibility with future
+#            extensions to the enumeration but is not used to encode
+#            content defined in the present version of this API.
+#      description: |
+#        Indicates whether the UE is allowed to generate and send the event report inside or outside
+#        the event report allowed(expected) area.
+#        Possible values are:
+#        - INSIDE_REPORTING: Reporting when UE is inside the event report allowed/expected area.
+#        - OUTSIDE_REPORTING: Reporting when UE is outside the event report allowed/expected area.
 
-    IntegrityComputingEntity:
-      anyOf:
-        - type: string
+    IntegrityComputingEntityG:
+#      anyOf:
+#        - type: string
           enum:
             - UE
             - LMF
             - BOTH
-        - type: string
-          description: >
-            This string provides forward-compatibility with future
-            extensions to the enumeration but is not used to encode
-            content defined in the present version of this API.
-      description: |
-        Integrity Computing Entity.
-        Possible values are:
-        - UE: The integrity result was calculated (and determined) by UE.
-        - LMF: The integrity result was calculated (and determined) by LMF.
-        - BOTH: The integrity result was calculated (and determined) by both UE and LMF.
+#        - type: string
+#          description: >
+#            This string provides forward-compatibility with future
+#            extensions to the enumeration but is not used to encode
+#            content defined in the present version of this API.
+#      description: |
+#        Integrity Computing Entity.
+#        Possible values are:
+#        - UE: The integrity result was calculated (and determined) by UE.
+#        - LMF: The integrity result was calculated (and determined) by LMF.
+#        - BOTH: The integrity result was calculated (and determined) by both UE and LMF.

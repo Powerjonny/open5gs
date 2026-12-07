@@ -1610,6 +1610,66 @@ libsbi_openapi_sources = files('''
     model/wlan_performance_req.c
     model/wlan_per_ss_id_performance_info.c
     model/wlan_per_ts_performance_info.c
+
+    model/area_event_info_addition.c
+        model/area_event_info_addition.h
+        model/area_event_info_ext.c
+        model/area_event_info_ext.h
+        model/cancel_loc_data_g.c
+        model/cancel_loc_data_g.h
+        model/event_notify_data_additional_info.c
+        model/event_notify_data_additional_info.h
+        model/event_notify_data_g.c
+        model/event_notify_data_g.h
+        model/event_notify_data_g_ext.c
+        model/event_notify_data_g_ext.h
+        model/event_notify_data_type.c
+        model/event_notify_data_type.h
+        model/failure_cause_g.c
+        model/failure_cause_g.h
+        model/input_data_g.c
+        model/input_data_g.h
+        model/integrity_computing_entity_g.c
+        model/integrity_computing_entity_g.h
+        model/integrity_result_g.c
+        model/integrity_result_g.h
+        model/lcs_service_auth.c
+        model/lcs_service_auth.h
+        model/lcs_service_auth_any_of.c
+        model/lcs_service_auth_any_of.h
+        model/loc_update_data.c
+        model/loc_update_data.h
+        model/loc_update_notification.c
+        model/loc_update_notification.h
+        model/loc_update_subs.c
+        model/loc_update_subs.h
+        model/location_data_ext_g.c
+        model/location_data_ext_g.h
+        model/location_data_g.c
+        model/location_data_g.h
+        model/location_privacy_ver_result.c
+        model/location_privacy_ver_result.h
+        model/location_privacy_ver_result_any_of.c
+        model/location_privacy_ver_result_any_of.h
+        model/location_request_type.c
+        model/location_request_type.h
+        model/location_type_requested.c
+        model/location_type_requested.h
+        model/privacy_check_id_mapping_req_data.c
+        model/privacy_check_id_mapping_req_data.h
+        model/privacy_check_id_mapping_resp_data.c
+        model/privacy_check_id_mapping_resp_data.h
+        model/pseudonym_indicator.c
+        model/pseudonym_indicator.h
+        model/related_ue_g.c
+        model/related_ue_g.h
+        model/reporting_ind_g.c
+        model/reporting_ind_g.h
+        model/success_type.c
+        model/success_type.h
+        model/ue_privacy_requirements.c
+        model/ue_privacy_requirements.h
+        model/up_loc_rep_info_af.c
 '''.split())
 
 libsbi_openapi_inc = include_directories('.')

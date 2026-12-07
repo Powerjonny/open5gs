@@ -58,7 +58,7 @@ void amf_context_init(void)
     ogs_log_install_domain(&__ogs_nas_domain, "nas", ogs_core()->log.level);
     ogs_log_install_domain(&__amf_log_domain, "amf", ogs_core()->log.level);
     ogs_log_install_domain(&__gmm_log_domain, "gmm", ogs_core()->log.level);
-    ogs_log_install_domain(&__ogs_ss_domain, "ss", ogs_core()->log.level);
+    ogs_log_install_domain(&__ogs_ss_domain, "lcs", ogs_core()->log.level);
 
     ogs_list_init(&self.ngap_list);
     ogs_list_init(&self.ngap_list6);

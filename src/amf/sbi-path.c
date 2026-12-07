@@ -39,6 +39,7 @@ int amf_sbi_open(void)
     ogs_sbi_nf_instance_add_allowed_nf_type(nf_instance, OpenAPI_nf_type_SMF);
     ogs_sbi_nf_instance_add_allowed_nf_type(nf_instance, OpenAPI_nf_type_AMF);
     ogs_sbi_nf_instance_add_allowed_nf_type(nf_instance, OpenAPI_nf_type_LMF);
+    ogs_sbi_nf_instance_add_allowed_nf_type(nf_instance, OpenAPI_nf_type_GMLC);
 
     /* Build NF service information. It will be transmitted to NRF. */
     if (ogs_sbi_nf_service_is_available(OGS_SBI_SERVICE_NAME_NAMF_COMM)) {
@@ -51,6 +52,7 @@ int amf_sbi_open(void)
         ogs_sbi_nf_service_add_allowed_nf_type(service, OpenAPI_nf_type_AMF);
     	ogs_sbi_nf_service_add_allowed_nf_type(service, OpenAPI_nf_type_LMF);
 		ogs_sbi_nf_service_add_allowed_nf_type(service, OpenAPI_nf_type_PCF);
+        ogs_sbi_nf_service_add_allowed_nf_type(service, OpenAPI_nf_type_GMLC);
     }
 
     /* Initialize NRF NF Instance */
@@ -61,6 +63,7 @@ int amf_sbi_open(void)
     /* Setup Subscription-Data */
     ogs_sbi_subscription_spec_add(OpenAPI_nf_type_SEPP, NULL);
 	ogs_sbi_subscription_spec_add(OpenAPI_nf_type_LMF, NULL);
+    ogs_sbi_subscription_spec_add(OpenAPI_nf_type_GMLC, NULL);
     ogs_sbi_subscription_spec_add(
             OpenAPI_nf_type_NULL, OGS_SBI_SERVICE_NAME_NAUSF_AUTH);
     ogs_sbi_subscription_spec_add(

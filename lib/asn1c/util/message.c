@@ -181,10 +181,7 @@ int ogs_asn_decode_ber(const asn_TYPE_descriptor_t *td,
     }
 
     /* Adjust @pkbuf's length */
-    if(pkbuf->len > dec_ret.consumed)
-    {
-        ogs_assert(ogs_pkbuf_pull(pkbuf, dec_ret.consumed));
-    }
+    ogs_assert(ogs_pkbuf_pull(pkbuf, dec_ret.consumed));
 
     return OGS_OK;
 }

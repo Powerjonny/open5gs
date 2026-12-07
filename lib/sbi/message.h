@@ -136,6 +136,7 @@ extern "C" {
 #define OGS_SBI_RESOURCE_NAME_CANCEL_LOCATION       "cancel-location"
 #define OGS_SBI_RESOURCE_NAME_CONFIGURE_UP          "configure-up"
 #define OGS_SBI_RESOURCE_NAME_UP_SUBSCRIPTIONS      "up-subscriptions"
+#define OGS_SBI_RESOURCE_NAME_LOCATION_UPDATE       "location-update"
 
 #define OGS_SBI_RESOURCE_NAME_SM_CONTEXT_STATUS     "sm-context-status"
 #define OGS_SBI_RESOURCE_NAME_AM_POLICY_NOTIFY      "am-policy-notify"

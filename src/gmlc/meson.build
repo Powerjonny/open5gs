@@ -1,0 +1,49 @@
+# Copyright (C) 2026 by Nico Kalis <nico.kalis@uni-rostock.de>
+
+# This file is part of Open5GS.
+
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+libgmlc_sources = files('''
+    context.c
+    gmlc-sm.c
+    event.c
+    init.c
+    timer.c
+    sbi-path.c
+
+    nnrf-handler.c
+'''.split())
+
+libgmlc = static_library('gmlc',
+    sources : libgmlc_sources,
+    dependencies : [libsbi_dep],
+    install : false)
+
+libgmlc_dep = declare_dependency(
+    link_with : libgmlc,
+    dependencies : [libsbi_dep])
+
+gmlc_sources = files('''
+    app.c
+    ../main.c
+'''.split())
+
+executable('open5gs-gmlcd',
+    sources : gmlc_sources,
+    c_args : '-DDEFAULT_CONFIG_FILENAME="@0@/gmlc.yaml"'.format(open5gs_sysconfdir),
+    include_directories : srcinc,
+    dependencies : libgmlc_dep,
+    install_rpath : libdir,
+    install : true)
