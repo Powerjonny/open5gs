@@ -106,10 +106,31 @@ static void lmf_ue_handle_ul_lcsup_transport(short when, ogs_socket_t fd, void *
 			return;
 		}
 
-		//TODO: Check error in detail. If UE terminates TLS connection, we have to trigger the RELEASE COMMAND. Maybe close TLS connection here to prevent getting error endless...
-		ogs_error("[%s] Error detected during data reception via TLS.", context->supi);
+		//TODO: Check error in detail: When there is just a "small" issue, keep TLS context, otherwise remove it (see below).
+		ogs_error("[%s] Error (%d => %d) detected during data reception via TLS.", context->supi, rv, wolfSSL_get_error(context->tls->handle, rv));
 		ogs_pkbuf_free(pkbuf);
-		goto end;
+
+        /* Remove this TLS context when target UE closes its socket to prevent endless reading with errors */
+        lmf_lcs_up_context_terminate_tls(context);
+
+        /* Trigger CONNECTION RELEASE event */
+        lmf_event_t *e = NULL;
+        e = lmf_event_new(LMF_EVENT_UPP_CONNECTION_RELEASE);
+        ogs_assert(e);
+        e->binding_id = context->id;
+
+        rv = ogs_queue_push(ogs_app()->queue, e);
+        if (rv != OGS_OK) {
+            ogs_error("ogs_queue_push() failed: %d", (int)rv);
+            ogs_event_free(e);
+
+            /* If event could not be queued, we start inactivity timer to
+             * ensure that the LCS-UP connection will be released!
+             */
+            goto end;
+        }
+
+		return;
 	}
 
 	/* Align pkbuf structure */
@@ -263,13 +284,13 @@ static void lmf_ue_binding_request_received(short when, ogs_socket_t fd, void *d
     ogs_pool_id_t binding_id = 0;
     lmf_lcs_up_context_t *ctx = NULL;
 
-	lmf_binding_params_t *params = NULL;
+    lmf_binding_params_t *params = NULL;
 
     ogs_assert(fd != INVALID_SOCKET);
     params = data;
     ogs_assert(params);
-	ogs_assert(params->ssl);
-	ogs_assert(params->sock);
+    ogs_assert(params->ssl);
+    ogs_assert(params->sock);
 
     /* Allocate a new pkbuf structure */
     pkbuf = ogs_pkbuf_alloc(NULL, 257); //LCS-UP BINDING REQUEST message size (TS 24.572, 10.2.3.1)
@@ -457,17 +478,17 @@ lmf_lcs_up_server_loop(void *data)
 	/* Waiting for UE requests */
 	while(1)
 	{
-		ue = ogs_sock_accept(server->sock);
-		ogs_assert(ue);
+	    ue = ogs_sock_accept(server->sock);
+	    ogs_assert(ue);
 
-		/* Create a new TLS session context */
+	    /* Create a new TLS session context */
 	    if((ssl = wolfSSL_new(server->ctx)) == NULL)
-    	{
+            {
         	ogs_error("TLS session context could not be created.");
-			ogs_sock_destroy(ue);
+		ogs_sock_destroy(ue);
         	continue;
-    	}
-    	wolfSSL_set_fd(ssl, ue->fd);
+    	    }
+    	    wolfSSL_set_fd(ssl, ue->fd);
 
 		/* Waiting until the self-defined timeout expires */
 		memset(&pfd, 0, sizeof(struct pollfd));
