@@ -231,7 +231,13 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                                     {
                                         ogs_error("[%s] No LMF for determining UE's current location found.", amf_ue->supi);
                                         //TODO: Send ReturnError SS message with cause SS_GSMMAPLocalErrorcode_systemFailure back to UE.
+                                        break;
                                     }
+                                    molr = 0; //address is now stored in LR.
+
+                                    /* Store Transaction and Invoke ID of received message in LR data */
+                                    location_request->molr.transaction_id = message.header.transaction_identifier;
+                                    location_request->molr.invoke_id = invoke->invokeID;
 
                                     /* Invoke DetermineLocation service towards selected LMF */
                                     ogs_sbi_discovery_option_t *discovery_option = ogs_sbi_discovery_option_new();
@@ -241,9 +247,6 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                                     rv = amf_ue_sbi_discover_and_send(OGS_SBI_SERVICE_TYPE_NLMF_LOC, discovery_option, amf_nlmf_build_determine_location_request, amf_ue, 0, (void*)location_request);
                                     ogs_expect(rv == OGS_OK);
                                     ogs_assert(rv != OGS_ERROR);
-
-                                    //TODO: Handling of Invoke ID and Transaction ID (SS message header) is unclear/open.
-
                                     break;
 
                                 case SS_LCS_MOLRArg__molr_Type_assistanceData:
@@ -258,6 +261,8 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                             if(molr)
                             {
                                 ogs_asn_free(&asn_DEF_SS_LCS_MOLRArg, (void*) molr);
+                                ogs_free(molr);
+                                molr = 0;
                             }
                             break;
 

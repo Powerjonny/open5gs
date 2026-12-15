@@ -3610,7 +3610,7 @@ amf_create_location_request(const char *supi, ogs_sbi_nf_instance_t *lmf, ogs_lo
     if(type == LOCATION_REQUEST_MOBILE_ORIGINATED)
     {
         ogs_assert(data);
-        location_request->molr = (SS_LCS_MOLRArg_t*) data;
+        location_request->molr.arg = (SS_LCS_MOLRArg_t*) data;
     }
 
     /* Adding to AMF's internal list */
@@ -3638,10 +3638,10 @@ amf_remove_location_request(amf_location_request_t *location_request)
 		ogs_free(location_request->lmf_id);
 	}
 
-    if(location_request->molr)
+    if(location_request->molr.arg)
     {
-        ogs_asn_free(&asn_DEF_SS_LCS_MOLRArg, (void*) location_request->molr);
-        ogs_free(location_request->molr);
+        ogs_asn_free(&asn_DEF_SS_LCS_MOLRArg, (void*) location_request->molr.arg);
+        ogs_free(location_request->molr.arg);
     }
 
     ogs_pool_id_free(&amf_location_request_pool, location_request);

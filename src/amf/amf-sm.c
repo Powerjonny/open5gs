@@ -1455,6 +1455,7 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
 
     case AMF_EVENT_LCS_MESSAGE:
     case AMF_EVENT_LCS_TIMER:
+    case AMF_EVENT_LCS_UE_POSITION:
         amf_ue = amf_ue_find_by_id(e->amf_ue_id);
         if (!amf_ue) {
             ogs_error("UE(amf_ue) Context has already been removed");

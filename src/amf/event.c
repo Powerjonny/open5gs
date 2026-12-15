@@ -73,7 +73,8 @@ const char *amf_event_get_name(amf_event_t *e)
 
     case AMF_EVENT_LCS_MESSAGE:
         return "AMF_EVENT_LCS_MESSAGE";
-
+    case AMF_EVENT_LCS_UE_POSITION:
+        return "AMF_EVENT_LCS_UE_POSITION";
     case AMF_EVENT_LCS_TIMER:
         return "AMF_EVENT_LCS_TIMER";
 

@@ -106,7 +106,12 @@ typedef struct amf_location_request_s {
 
     char *lmf_id;          					/* Assigned LMF instance ID */
 
-    SS_LCS_MOLRArg_t *molr;                 /* MO-LR data if @type = LOCATION_REQUEST_MOBILE_ORIGINATED */
+    /* MO-LR data */
+    struct {
+        uint8_t transaction_id;				/* Transaction ID of received SS message */
+        SS_InvokeIdType_t invoke_id;		/* Invoke ID */
+        SS_LCS_MOLRArg_t *arg;				/* MO-LR argument */
+    } molr;
 } amf_location_request_t;
 
 typedef struct amf_context_s {

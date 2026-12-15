@@ -669,7 +669,6 @@ ogs_pkbuf_t *gmm_build_dl_nas_transport_positioning(amf_ue_t *amf_ue,
 	ogs_assert(amf_ue);
 	ogs_assert(payload_container);
 	ogs_assert(payload_container_type);
-	ogs_assert(routing);
 
 	memset(&message, 0, sizeof(message));
     message.h.security_header_type =
@@ -685,16 +684,26 @@ ogs_pkbuf_t *gmm_build_dl_nas_transport_positioning(amf_ue_t *amf_ue,
     dl_nas_transport->payload_container.length = payload_container->len;
     dl_nas_transport->payload_container.buffer = payload_container->data;
 
-	/* Additional information must be included */
-	dl_nas_transport->presencemask |= OGS_NAS_5GS_DL_NAS_TRANSPORT_ADDITIONAL_INFORMATION_PRESENT;
-	memcpy(&dl_nas_transport->additional_information, routing, sizeof(dl_nas_transport->additional_information));
+	/* Additional information must be included for LPP and UPP-CM */
+    if(payload_container_type == OGS_NAS_PAYLOAD_CONTAINER_LPP
+       || payload_container_type == OGS_NAS_PAYLOAD_CONTAINER_UPP_CMI)
+    {
+        if(!routing)
+        {
+            return NULL;
+        }
 
-	/* Include 5GMM Cause IE if set */
-	if(cause)
-	{
-		dl_nas_transport->presencemask |= OGS_NAS_5GS_DL_NAS_TRANSPORT_5GMM_CAUSE_PRESENT;
-		dl_nas_transport->gmm_cause = cause;
-	}
+    	dl_nas_transport->presencemask |= OGS_NAS_5GS_DL_NAS_TRANSPORT_ADDITIONAL_INFORMATION_PRESENT;
+	    memcpy(&dl_nas_transport->additional_information, routing, sizeof(dl_nas_transport->additional_information));
+
+    	/* Include 5GMM Cause IE if set */
+	    if(cause)
+	    {
+		    dl_nas_transport->presencemask |= OGS_NAS_5GS_DL_NAS_TRANSPORT_5GMM_CAUSE_PRESENT;
+		    dl_nas_transport->gmm_cause = cause;
+	    }
+
+    }
 
 	gmmbuf = nas_5gs_security_encode(amf_ue, &message);
     ogs_pkbuf_free(payload_container);

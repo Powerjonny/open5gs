@@ -22,8 +22,13 @@
 ogs_sbi_request_t*
 amf_nlmf_build_determine_location_request(amf_ue_t *amf_ue, void *data)
 {
+    int i;
+    const char *content_id[3] = {"n1-message-1", "n1-message-2", "n1-message-3"};
+
     ogs_sbi_message_t message;
     ogs_sbi_request_t *request = NULL;
+
+    ogs_pkbuf_t *pkbuf[3] = {0};
 
 	amf_location_request_t *location_request = NULL;
 
@@ -31,6 +36,7 @@ amf_nlmf_build_determine_location_request(amf_ue_t *amf_ue, void *data)
 					     cap2 = OpenAPI_ue_up_positioning_capabilities_MULTIPLE_LCS_UPP;
 
     OpenAPI_input_data_t input;
+    OpenAPI_ref_to_binary_data_t payload[3] = {0};
 
     ogs_assert(amf_ue);
 	ogs_assert(data);
@@ -60,31 +66,248 @@ amf_nlmf_build_determine_location_request(amf_ue_t *amf_ue, void *data)
     ogs_assert(input.ncgi->plmn_id);
     input.ncgi->nr_cell_id = ogs_uint64_to_string(amf_ue->nr_cgi.cell_id);
     ogs_assert(input.ncgi->nr_cell_id);
-    input.ue_location_service_ind = OpenAPI_ue_location_service_ind_LOCATION_ESTIMATE; //later, we will set it to Assistance data, when we have implemented MO-LR reception!
 
+    /*
+     * Continue request generation depending on LR type.
+     */
+    switch(location_request->type)
+    {
+        /* MO-LR */
+        case LOCATION_REQUEST_MOBILE_ORIGINATED:
+            ogs_assert(location_request->molr.arg);
+
+            /* LCS QoS */
+            if(location_request->molr.arg->lcs_QoS)
+            {
+                input.location_qo_s = CALLOC(1, sizeof(struct OpenAPI_location_qo_s_s));
+                ogs_assert(input.location_qo_s);
+
+                /* Horizontal accuracy */
+                if(location_request->molr.arg->lcs_QoS->horizontal_accuracy)
+                {
+                    input.location_qo_s->is_h_accuracy = true;
+                    //TODO: Set h-accuracy
+                }
+
+                /* Vertical accuracy */
+                if(location_request->molr.arg->lcs_QoS->vertical_accuracy)
+                {
+                    input.location_qo_s->is_v_accuracy = true;
+                    //TODO: Set v-accuracy
+                }
+
+                if(location_request->molr.arg->lcs_QoS->verticalCoordinateRequest)
+                {
+                    input.location_qo_s->is_vertical_requested = true;
+                    //TODO: Set vertical_requested field
+                }
+
+                /* Response time */
+                if(location_request->molr.arg->lcs_QoS->responseTime)
+                {
+                    switch(location_request->molr.arg->lcs_QoS->responseTime->responseTimeCategory)
+                    {
+                        case SS_LCS_MOLRArg__lcs_QoS__responseTime__responseTimeCategory_lowdelay:
+                            input.location_qo_s->response_time = OpenAPI_response_time_LOW_DELAY;
+                            break;
+
+                        case SS_LCS_MOLRArg__lcs_QoS__responseTime__responseTimeCategory_delaytolerant:
+                            input.location_qo_s->response_time = OpenAPI_response_time_DELAY_TOLERANT;
+                            break;
+
+                        default:
+                            ogs_warn("[%s] LCS QoS value (%ld) for response time is ignored.", amf_ue->supi, location_request->molr.arg->lcs_QoS->responseTime->responseTimeCategory);
+                            break;
+                    }
+                }
+
+                /* Velocity request */
+                if(location_request->molr.arg->lcs_QoS->velocityRequest)
+                {
+                    input.velocity_requested = OpenAPI_velocity_requested_VELOCITY_IS_REQUESTED;
+                }
+                else
+                {
+                    input.velocity_requested = OpenAPI_velocity_requested_VELOCITY_IS_NOT_REQUESTED;
+                }
+
+                /* LCS QoS class */
+                if(location_request->molr.arg->lcs_QoS->lcs_qos_class)
+                {
+                    switch(*location_request->molr.arg->lcs_QoS->lcs_qos_class)
+                    {
+                        case SS_LCS_MOLRArg__lcs_QoS__lcs_qos_class_bestEffort:
+                            input.location_qo_s->lcs_qos_class = OpenAPI_lcs_qos_class_BEST_EFFORT;
+                            break;
+
+                        case SS_LCS_MOLRArg__lcs_QoS__lcs_qos_class_assured:
+                            input.location_qo_s->lcs_qos_class = OpenAPI_lcs_qos_class_ASSURED;
+                            break;
+
+                        default:
+                            ogs_warn("[%s] LCS QoS class value (%ld) is ignored.", amf_ue->supi, *location_request->molr.arg->lcs_QoS->lcs_qos_class);
+                            break;
+                    }
+                }
+            }
+
+            /* Supported GAD shapes */
+            if(location_request->molr.arg->supportedGADShapes)
+            {
+                ogs_assert(location_request->molr.arg->supportedGADShapes->buf);
+                input.supported_gad_shapes = OpenAPI_list_create();
+                ogs_assert(input.supported_gad_shapes);
+
+                /* Ellipsoid Point */
+                if(location_request->molr.arg->supportedGADShapes->buf[0] & (1 << (7-SS_LCS_MOLRArg__supportedGADShapes_ellipsoidPoint)))
+                {
+                    OpenAPI_list_add(input.supported_gad_shapes, (void*)OpenAPI_supported_gad_shapes_POINT);
+                }
+
+                /* Ellipsoid Point with uncertainty circle */
+                if(location_request->molr.arg->supportedGADShapes->buf[0] & (1 << (7-SS_LCS_MOLRArg__supportedGADShapes_ellipsoidPointWithUncertaintyCircle)))
+                {
+                    OpenAPI_list_add(input.supported_gad_shapes, (void*)OpenAPI_supported_gad_shapes_POINT_UNCERTAINTY_CIRCLE);
+                }
+
+                /* Ellipsoid Point with uncertainty ellipse */
+                if(location_request->molr.arg->supportedGADShapes->buf[0] & (1 << (7-SS_LCS_MOLRArg__supportedGADShapes_ellipsoidPointWithUncertaintyEllipse)))
+                {
+                    OpenAPI_list_add(input.supported_gad_shapes, (void*)OpenAPI_supported_gad_shapes_POINT_UNCERTAINTY_ELLIPSE);
+                }
+
+                /* Polygon */
+                if(location_request->molr.arg->supportedGADShapes->buf[0] & (1 << (7-SS_LCS_MOLRArg__supportedGADShapes_polygon)))
+                {
+                    OpenAPI_list_add(input.supported_gad_shapes, (void*)OpenAPI_supported_gad_shapes_POLYGON);
+                }
+
+                /* Ellipsoid Point with altitude */
+                if(location_request->molr.arg->supportedGADShapes->buf[0] & (1 << (7-SS_LCS_MOLRArg__supportedGADShapes_ellipsoidPointWithAltitude)))
+                {
+                    OpenAPI_list_add(input.supported_gad_shapes, (void*)OpenAPI_supported_gad_shapes_POINT_ALTITUDE);
+                }
+
+                /* Ellipsoid Point with altitude and uncertainty ellipsoid */
+                if(location_request->molr.arg->supportedGADShapes->buf[0] & (1 << (7-SS_LCS_MOLRArg__supportedGADShapes_ellipsoidPointWithAltitudeAndUncertaintyElipsoid)))
+                {
+                    OpenAPI_list_add(input.supported_gad_shapes, (void*)OpenAPI_supported_gad_shapes_POINT_ALTITUDE_UNCERTAINTY);
+                }
+
+                /* Ellipsoid Arc */
+                if(location_request->molr.arg->supportedGADShapes->buf[0] & (1 << (7-SS_LCS_MOLRArg__supportedGADShapes_ellipsoidArc)))
+                {
+                    OpenAPI_list_add(input.supported_gad_shapes, (void*)OpenAPI_supported_gad_shapes_ELLIPSOID_ARC);
+                }
+            }
+
+            /* LCS Service type ID */
+            if(location_request->molr.arg->lcsServiceTypeID)
+            {
+                input.is_lcs_service_type = true;
+                input.lcs_service_type = *location_request->molr.arg->lcsServiceTypeID;
+            }
+
+            /* UE Location Service Indicator (MO-LR only) */
+            switch(location_request->molr.arg->molr_Type)
+            {
+                case SS_LCS_MOLRArg__molr_Type_locationEstimate:
+                    input.ue_location_service_ind = OpenAPI_ue_location_service_ind_LOCATION_ESTIMATE;
+                    break;
+
+                case SS_LCS_MOLRArg__molr_Type_assistanceData:
+                    input.ue_location_service_ind = OpenAPI_ue_location_service_ind_LOCATION_ASSISTANCE_DATA;
+                    break;
+
+                default:
+                    break;
+            }
+
+            //TODO: Extend OpenAPI specification of AMF to get extendedFacilityInd field (support for ExtendedFacility IE in SS messages) for InputData IE.
+
+            /* LPP message forwarding - if present */
+            if(location_request->molr.arg->multiplePositioningProtocolPDUs
+               && location_request->molr.arg->multiplePositioningProtocolPDUs->list.count)
+            {
+                /* Loop over available LPP messages of MO-LR */
+                for(i = 0; i < location_request->molr.arg->multiplePositioningProtocolPDUs->list.count && i < 3; i++)
+                {
+                    /* Assign content ID */
+                    memset(payload + i, 0, sizeof(OpenAPI_ref_to_binary_data_t));
+                    payload[i].content_id = (char*) content_id[i];
+
+                    /*
+                     * TS 29.572, 6.1.6.2.2, NOTE 5:
+                     *
+                     * If 3 LPP messages are received, then first LPP message shall be encoded in lppMessage IE and additional 2 LPP messages
+                     * shall be encoded in lppMessageExt IE.
+                     */
+                    if(i == 0)
+                    {
+                        input.lpp_message = payload + i;
+                    }
+
+                    else
+                    {
+                        /* Create list if it was not initialized */
+                        if(!input.lpp_message_ext)
+                        {
+                            input.lpp_message_ext = OpenAPI_list_create();
+                        }
+
+                        OpenAPI_list_add(input.lpp_message_ext, (void*) (payload + i));
+
+                    }
+
+                    /* Wrap a pkbuf around the included LPP message(s) */
+                    ogs_assert(location_request->molr.arg->multiplePositioningProtocolPDUs->list.array[i]->buf);
+                    ogs_assert(location_request->molr.arg->multiplePositioningProtocolPDUs->list.array[i]->size);
+
+                    pkbuf[i] = ogs_pkbuf_alloc(NULL, location_request->molr.arg->multiplePositioningProtocolPDUs->list.array[i]->size);
+                    ogs_assert(pkbuf[i]);
+                    ogs_pkbuf_put(pkbuf[i], location_request->molr.arg->multiplePositioningProtocolPDUs->list.array[i]->size);
+                    memcpy(pkbuf[i]->data, location_request->molr.arg->multiplePositioningProtocolPDUs->list.array[i]->buf,
+                                        location_request->molr.arg->multiplePositioningProtocolPDUs->list.array[i]->size);
+
+                    /* Add created pkbuf to multipart HTTP message body */
+                    message.part[message.num_of_part].content_type = (char*) OGS_SBI_CONTENT_LPP_TYPE;
+                    message.part[message.num_of_part].content_id = (char*) content_id[i];
+                    message.part[message.num_of_part].pkbuf = pkbuf[i];
+                    message.num_of_part++;
+                }
+            }
+
+            break;
+
+        default:
+            ogs_error("Location Request of type %d is currently not handled.", location_request->type);
+            goto err;
+    }
+
+	/* UE positioning capabilities */
     if(amf_ue->gmm_capability.lte_positioning_protocol_capability)
     {
-	input.ue_lcs_cap = CALLOC(1, sizeof(struct OpenAPI_ue_lcs_capability_s));
-	ogs_assert(input.ue_lcs_cap);
-	input.ue_lcs_cap->is_lpp_support = true;
-	input.ue_lcs_cap->lpp_support = 1;
+        input.ue_lcs_cap = CALLOC(1, sizeof(struct OpenAPI_ue_lcs_capability_s));
+        ogs_assert(input.ue_lcs_cap);
+        input.ue_lcs_cap->is_lpp_support = true;
+        input.ue_lcs_cap->lpp_support = 1;
     }
 
     if(amf_ue->gmm_capability.lcs_upp)
     {
-	input.ue_up_pos_caps = OpenAPI_list_create();
-	ogs_assert(input.ue_up_pos_caps);
-	OpenAPI_list_add(input.ue_up_pos_caps, (void*)cap1);
+        input.ue_up_pos_caps = OpenAPI_list_create();
+        ogs_assert(input.ue_up_pos_caps);
+        OpenAPI_list_add(input.ue_up_pos_caps, (void*)cap1);
     }
 
     if(amf_ue->gmm_capability.mlcs_up)
     {
-	if(!input.ue_up_pos_caps)
-	{
-	    input.ue_up_pos_caps = OpenAPI_list_create();
-	    ogs_assert(input.ue_up_pos_caps);
-	}
-	OpenAPI_list_add(input.ue_up_pos_caps, (void*)cap2);
+        if(!input.ue_up_pos_caps)
+		{
+            input.ue_up_pos_caps = OpenAPI_list_create();
+            ogs_assert(input.ue_up_pos_caps);
+		}
+        OpenAPI_list_add(input.ue_up_pos_caps, (void*)cap2);
     }
 
 	/* We use the LR ID as LCS Correlation identifier */
@@ -127,7 +350,89 @@ amf_nlmf_build_determine_location_request(amf_ue_t *amf_ue, void *data)
 		ogs_free(input.correlation_id);
 	}
 
+    if(input.location_qo_s)
+    {
+        OpenAPI_location_qo_s_free(input.location_qo_s);
+    }
+
+    if(input.supported_gad_shapes)
+    {
+        OpenAPI_list_free(input.supported_gad_shapes);
+    }
+
+    //TODO: Check, if this is correct.
+    for(i = 0; i < 3; i++)
+    {
+        if(pkbuf[i])
+        {
+            ogs_pkbuf_free(pkbuf[i]);
+        }
+    }
+
+    if(input.lpp_message_ext)
+    {
+        OpenAPI_list_free(input.lpp_message_ext);
+    }
+
 	return request;
+
+err:
+	/* Free allocated memory */
+	if(input.ue_lcs_cap)
+    {
+        ogs_free(input.ue_lcs_cap);
+        input.ue_lcs_cap = NULL;
+    }
+
+    if(input.ue_up_pos_caps)
+    {
+        OpenAPI_list_free(input.ue_up_pos_caps);
+        input.ue_up_pos_caps = NULL;
+    }
+
+    if(input.ncgi)
+    {
+        if(input.ncgi->plmn_id)
+        {
+            ogs_sbi_free_plmn_id(input.ncgi->plmn_id);
+        }
+        if(input.ncgi->nr_cell_id)
+        {
+            ogs_free(input.ncgi->nr_cell_id);
+        }
+        ogs_free(input.ncgi);
+    }
+
+    if(input.correlation_id)
+    {
+        ogs_free(input.correlation_id);
+    }
+
+    if(input.location_qo_s)
+    {
+        OpenAPI_location_qo_s_free(input.location_qo_s);
+    }
+
+    if(input.supported_gad_shapes)
+    {
+        OpenAPI_list_free(input.supported_gad_shapes);
+    }
+
+    //TODO: Check, if this is correct.
+    for(i = 0; i < 3; i++)
+    {
+        if(pkbuf[i])
+        {
+            ogs_pkbuf_free(pkbuf[i]);
+        }
+    }
+
+    if(input.lpp_message_ext)
+    {
+        OpenAPI_list_free(input.lpp_message_ext);
+    }
+
+	return NULL;
 }
 
 ogs_sbi_request_t *amf_nlmf_build_up_config_request(amf_ue_t *amf_ue, void *data)
