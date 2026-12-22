@@ -410,6 +410,7 @@ void lmf_location_request_remove(lmf_location_request_t *location_request)
 	if(location_request->lpp.capabilities)
 	{
 		ogs_asn_free((void*) &asn_DEF_LPP_ProvideCapabilities_r9_IEs, (void*)location_request->lpp.capabilities);
+        ogs_free(location_request->lpp.capabilities);
 	}
 
     if(location_request->qos)
@@ -554,7 +555,7 @@ lmf_lcs_up_context_t* lmf_create_lcs_up_context(const char *supi, bool lpp, bool
 	if((ctx = lmf_find_lcs_up_context_by_supi(supi)) != NULL)
 	{
 		ogs_warn("[%s] LCS-UP context already exists (ID=%d).", supi, ctx->id);
-		return ctx;
+		return NULL;
 	}
 
 	/* Allocate a new LCS-UP context */
@@ -780,52 +781,6 @@ void lmf_lcs_up_context_terminate_tls(lmf_lcs_up_context_t *ctx)
 /* ##################################################################### */
 /* ############################### MISC ################################ */
 /* ##################################################################### */
-const char*
-lmf_pos_method_to_string(pos_method_e method)
-{
-	switch(method)
-	{
-		case POS_A_GNSS:
-			return "Assisted GNSS";
-		case POS_OTDOA:
-			return "Observed Time Difference of Arrival (OTDOA)";
-		case POS_ECID:
-			return "Enhanced Cell ID (ECID)";
-        	case POS_WLAN:
-			return "WLAN-based";
-		case POS_BLE:
-			return "Bluetooth-based";
-		case POS_TBS:
-			return "Terrestrial Beacon System (TBS)";
-		case POS_SENSOR:
-			return "Sensor-based";
-		case POS_NR_ECID:
-			return "NR Enhanced Cell ID (NR ECID)";
-		case POS_M_RTT:
-			return "Muli-Round Trip Time (Multi-RTT)";
-		case POS_DL_AOD:
-			return "Downlink Angle-of-Departure (DL-AoD)";
-        	case POS_DL_TDOA:
-			return "Downlink Time Difference of Arrival (DL-TDoA)";
-        	case POS_UL_TDOA:
-			return "Uplink Time Difference of Arrival (UL-TDoA)";
-        	case POS_UL_AOA:
-			return "Uplink Angle-of-Arrival (UL-AoA)";
-		case POS_SL_RTT:
-			return "Sidelink Round Trip Time (SL-RTT)";
-		case POS_SL_AOA:
-			return "Sidelink Angle-of-Arrival (SL-AoA)";
-        	case POS_SL_TDOA:
-			return "Sidelink Time Difference of Arrival (SL-TDoA)";
-        	case POS_SL_TOA:
-			return "Sidelink Time of Arrival (SL-ToA)";
-        	case POS_DL_AIML:
-			return "Downlink AI/ML positioning";
-		default:
-			return "(unset)";
-	}
-}
-
 int lmf_init_lcsup_server()
 {
     int rv = OGS_OK;

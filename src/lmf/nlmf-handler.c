@@ -277,10 +277,12 @@ err:
 
 int lmf_nlmf_handle_upconfig(ogs_sbi_stream_t *stream, ogs_sbi_message_t *recvmsg)
 {
+    int rv;
 	lmf_lcs_up_context_t *ctx = NULL;
 	OpenAPI_up_config_t *upcfg;
 	OpenAPI_lnode_t *node;
 	lmf_lcs_up_server_t *lcsup_server = NULL;
+    lmf_event_t *e = NULL;
 
 	bool rc;
     OpenAPI_uri_scheme_e scheme = OpenAPI_uri_scheme_NULL;
@@ -353,7 +355,7 @@ int lmf_nlmf_handle_upconfig(ogs_sbi_stream_t *stream, ogs_sbi_message_t *recvms
 				 * CONNECTION ESTABLISHMENT REQUEST message and proceed with the network initiated user plane
 				 * connection establishment procedure.
 				 */
-				if(ctx->status == OpenAPI_up_connection_status_NULL)
+				if(ctx->init_establish)
 				{
 					ogs_warn("[%s] CONNECTION ESTABLISHMENT REQUEST message is ignored due to an ongoing connection establishment procedure.", ctx->supi);
 
@@ -451,6 +453,21 @@ int lmf_nlmf_handle_upconfig(ogs_sbi_stream_t *stream, ogs_sbi_message_t *recvms
 			/* Store callback URI for notifications */
 			ctx->amf_cb_uri = upcfg->up_notify_call_back_uri;
 			upcfg->up_notify_call_back_uri = NULL;
+
+            /* Mark context as UE initiated */
+            ctx->ue_initiated = true;
+
+            /* Trigger Connection Establishment procedure */
+            e = lmf_event_new(LMF_EVENT_UPP_CONNECTION_ESTABLISHMENT);
+            ogs_assert(e);
+            e->binding_id = ctx->id;
+
+            rv = ogs_queue_push(ogs_app()->queue, e);
+            if (rv != OGS_OK) {
+                ogs_event_free(e);
+                lmf_remove_lcs_up_context(ctx);
+                goto err;
+            }
 
 			break;
 
@@ -574,9 +591,9 @@ int lmf_nlmf_handle_upsubscribe(ogs_sbi_stream_t *stream, ogs_sbi_message_t *rec
         return OGS_ERROR;
 	}
 
-	else if(!ctx->network_initiated)
+	else if(ctx->ue_initiated)
 	{
-		ogs_error("[%s] Target LCS-UP context (ID=%d) is not network-initiated.", ctx->supi, ctx->id);
+		ogs_error("[%s] Target LCS-UP context (ID=%d) is UE-initiated.", ctx->supi, ctx->id);
         ogs_assert(true ==
             ogs_sbi_server_send_error(stream, OGS_SBI_HTTP_STATUS_BAD_REQUEST,
                 recvmsg, "LCS-UP context is not suitable.", NULL, NULL));

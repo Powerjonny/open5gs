@@ -88,32 +88,6 @@ typedef struct lmf_n1n2_message_params_s
     } n2;
 } lmf_n1n2_message_params_t;
 
-/*
- * UE Positioning methods in NG-RAN (TS 38.305)
- */
-typedef enum {
-	POS_UNSET = 0,
-	POS_A_GNSS,
-	POS_OTDOA,
-	POS_ECID,
-	POS_WLAN,
-	POS_BLE,
-	POS_TBS,
-	POS_SENSOR,
-	POS_NR_ECID,
-	POS_M_RTT,
-	POS_DL_AOD,
-	POS_DL_TDOA,
-	POS_UL_TDOA,
-	POS_UL_AOA,
-	POS_SL_RTT,
-	POS_SL_AOA,
-	POS_SL_TDOA,
-	POS_SL_TOA,
-	POS_DL_AIML,
-	POS_LAST_ITEM
-} pos_method_e;
-
 /* TLS context of secure LCS-UP connection */
 typedef struct lmf_tls_context_s {
 	lmf_lcs_up_base_e base;
@@ -139,7 +113,7 @@ typedef struct lmf_lcs_up_context_s {
 	char *supi;								/* SUPI of corresponding UE */
 	char *amf_id;							/* NF ID of target AMF if known */
 
-	bool network_initiated;				    /* True, if this LCS-UP context was created during network-initiated LCS user plane connection establishment */
+	bool ue_initiated;				        /* True, if this LCS-UP context was created during UE-initiated LCS user plane connection establishment */
 	ogs_pool_id_t stream_id;				/* If > 0: LCS-UP context has been initialized by UpConfig request from AMF (UE-initiated) that have to respond to */
 
 	/* Provided by UpConfig or UpSubscribe service */
@@ -161,6 +135,7 @@ typedef struct lmf_lcs_up_context_s {
 
 	ogs_fsm_t sm;							/* State machine for UPP-CM handling */
 	bool terminate;							/* flag to indicate the termination of @sm */
+    bool init_establish;                    /* flag to indicate the LCS-UP connection establishment */
 	bool init_release;					    /* flag to indicate if LCS-UP connection release procedure has been initiated (TS 24.572, 6.2.1.2) */
 
 	lmf_tls_context_t *tls;					/* TLS context of secure LCS-UP connection */
@@ -307,8 +282,6 @@ lmf_context_t *lmf_self(void);
 int lmf_context_parse_config(void);
 
 int lmf_context_nf_info(void);
-
-const char* lmf_pos_method_to_string(pos_method_e method);
 
 /* Location request management */
 lmf_location_request_t* lmf_location_request_add(void);

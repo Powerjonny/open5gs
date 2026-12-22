@@ -198,11 +198,11 @@ void lpp_state_final(ogs_fsm_t *s, lmf_event_t *e)
 
 void lpp_state_idle(ogs_fsm_t *s, lmf_event_t *e)
 {
-	int rv;
+	int rv, i;
 	bool is_cp = false, is_ack = false; //@is_ack: true, if the LPP response message is just an acknowledgement...
 	lmf_location_request_t *location_request = NULL;
 
-	ogs_lpp_message_t message;
+	ogs_lpp_message_t message, lpp_molr[3];
 
 	ogs_assert(s);
     ogs_assert(e);
@@ -226,7 +226,33 @@ start:
                 goto start;
             }
 
-            
+            /* Process each included LPP message */
+            for(i = 0; i < location_request->num_lpp_messages; i++)
+            {
+                memset(lpp_molr + i, 0, sizeof(ogs_lpp_message_t));
+
+                rv = ogs_lpp_decode(lpp_molr + i, location_request->lpp_messages[i]);
+                if(rv != OGS_OK)
+                {
+                    ogs_warn("[%s] LPP message %d of MO-LR (%d B) could not be decoded.", location_request->supi, i+1, location_request->lpp_messages[i]->len);
+                    continue;
+                }
+
+                /* Verify LPP message contents */
+                switch(lpp_molr[i].lpp_MessageBody->choice.c1->present)
+                {
+                    case LPP_LPP_MessageBody__c1_PR_provideCapabilities:
+                        rv = lmf_handle_provide_capabilities_message(lpp_molr + i, location_request);
+                        break;
+
+                    case LPP_LPP_MessageBody__c1_PR_provideLocationInformation:
+                        break;
+
+                    default:
+                        ogs_warn("[%s] LPP message type (%d) is not handled.", location_request->supi, lpp_molr[i].lpp_MessageBody->choice.c1->present);
+                        continue;
+                }
+            }
 
             break;
 
@@ -264,6 +290,7 @@ start:
 
 		case LMF_EVENT_LPP_MESSAGE_CP:
 			is_cp = true;
+            OGS_GNUC_FALLTHROUGH;
 
 		case LMF_EVENT_LPP_MESSAGE_UP:
 			ogs_assert(e->message);
@@ -464,6 +491,7 @@ void lpp_state_waiting(ogs_fsm_t *s, lmf_event_t *e)
 
 		case LMF_EVENT_LPP_MESSAGE_CP:
             is_cp = true;
+            OGS_GNUC_FALLTHROUGH;
 
         case LMF_EVENT_LPP_MESSAGE_UP:
             ogs_assert(e->message);

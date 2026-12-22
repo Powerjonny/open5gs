@@ -131,6 +131,7 @@ start:
          * c) send the USER PLANE CONNECTION ESTABLISHMENT COMMAND message to the UE; and
          * d) start a timer T5012 upon sending the USER PLANE CONNECTION ESTABLISHMENT COMMAND message
 		 */
+        context->init_establish = true;
 
 		/* Resetting timer T5012 */
 		CLEAR_LCS_UP_TIMER(context->t5012);

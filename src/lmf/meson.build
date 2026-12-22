@@ -22,6 +22,7 @@ liblmf_sources = files('''
     init.c
     timer.c
     sbi-path.c
+    pos-method.c
 
     nnrf-handler.c
     nrppa-build.c
