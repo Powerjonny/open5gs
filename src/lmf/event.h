@@ -39,6 +39,7 @@ typedef enum {
 	LMF_EVENT_LPP_MESSAGE_CP,				/* triggered when a LPP message has been received via control plane (e.g. as part of a MO-LR) */
 	LMF_EVENT_LPP_MESSAGE_UP,				/* triggered when a LPP message has been received via user plane */
 	LMF_EVENT_LPP_REQUEST_CAPABILITIES,		/* triggered when UE positioning capabilities are needed */
+    LMF_EVENT_LPP_MOLR,                     /* triggered when LPP messages were received as part of a MO-LR */
 
     MAX_NUM_OF_LMF_EVENT,
 

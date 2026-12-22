@@ -583,6 +583,7 @@ void lmf_state_operational(ogs_fsm_t *s, lmf_event_t *e)
 	 case LMF_EVENT_LPP_MESSAGE_CP:
 	 case LMF_EVENT_LPP_MESSAGE_UP:
 	 case LMF_EVENT_LPP_REQUEST_CAPABILITIES:
+     case LMF_EVENT_LPP_MOLR:
 		location_request = lmf_location_request_find_by_id(e->lr_id);
 
 		if(OGS_FSM_STATE(&location_request->lpp.sm))
@@ -595,6 +596,8 @@ void lmf_state_operational(ogs_fsm_t *s, lmf_event_t *e)
 			{
 				ogs_warn("[%s] LPP state machine terminates.", location_request->supi);
 				ogs_fsm_fini(&location_request->lpp.sm, e);
+
+                //TODO: Check, if a position was successfully calculated. If not, return error as follows...
 
 				/* If stream ID is still set, we return an error cause */
 				if(location_request->stream_id && (stream = ogs_sbi_stream_find_by_id(location_request->stream_id)) != NULL)

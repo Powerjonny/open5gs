@@ -25,237 +25,253 @@
 int lmf_nlmf_handle_determine_location(
         ogs_sbi_stream_t *stream, ogs_sbi_message_t *recvmsg)
 {
-	lmf_event_t e;
+    int status, rv;
+	lmf_event_t *e = NULL;
     lmf_location_request_t *location_request = NULL;
 	lmf_lcs_up_server_t *lcsup_server = NULL;
 	ogs_pkbuf_t *pkbuf = NULL;
     OpenAPI_input_data_t *input_data = NULL;
+    OpenAPI_ref_to_binary_data_t *payload = NULL;
 	OpenAPI_lnode_t *node;
+    char *err_msg = NULL;
+    char *cause_msg = NULL;
 
     ogs_assert(stream);
     ogs_assert(recvmsg);
 
-    /* Parse InputData from message */
+    /* Get InputData IE from message */
     input_data = recvmsg->InputData;
     if (!input_data) {
-        ogs_error("No InputData in determine location request");
-        ogs_assert(true ==
-            ogs_sbi_server_send_error(stream, OGS_SBI_HTTP_STATUS_BAD_REQUEST,
-                recvmsg, "No InputData", NULL, NULL));
-        return OGS_ERROR;
+        err_msg = (char*) "InputData IE is missing.";
+        status = OGS_SBI_HTTP_STATUS_BAD_REQUEST;
+        goto err;
     }
 
-    /* Extract SUPI (required) */
-    if (!input_data->supi) {
-        ogs_error("No SUPI in InputData");
-        ogs_assert(true ==
-            ogs_sbi_server_send_error(stream, OGS_SBI_HTTP_STATUS_BAD_REQUEST,
-                recvmsg, "No SUPI in InputData", NULL, NULL));
-        return OGS_ERROR;
+    /*
+     * Looking for mandatory IEs (from our perspective):
+     *
+     * - SUPI,
+     * - LCS Correlation ID,
+     * - AMF NF ID.
+     */
+    if (!input_data->supi ||
+        !input_data->correlation_id ||
+        !input_data->amf_id)
+    {
+        err_msg = (char*) "Mandatory IEs are missing.";
+        status = OGS_SBI_HTTP_STATUS_BAD_REQUEST;
+        goto err;
     }
-
-	/* Extract LCS Correlation Identifier (required) */
-	if(!input_data->correlation_id)
-	{
-		ogs_error("No LCS Correlation Identifier in InputData");
-        ogs_assert(true ==
-            ogs_sbi_server_send_error(stream, OGS_SBI_HTTP_STATUS_BAD_REQUEST,
-                recvmsg, "No LCS Correlation Identifier in InputData", NULL, NULL));
-        return OGS_ERROR;
-	}
 
     /* Create location request context */
     location_request = lmf_location_request_add();
     if (!location_request) {
-        ogs_error("lmf_location_request_add() failed");
-        ogs_assert(true ==
-            ogs_sbi_server_send_error(stream, OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR,
-                recvmsg, "Internal server error", NULL, NULL));
-        return OGS_ERROR;
+        err_msg = (char*) "Internal server error";
+        status = OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR;
+        goto err;
     }
 
     /* Store stream ID for async response */
     location_request->stream_id = ogs_sbi_id_from_stream(stream);
 
-	/* Store LCS Correlation identifier */
-	location_request->correlation_id = atoi(input_data->correlation_id);
+    /* Store mandatory IEs */
+    location_request->correlation_id = atoi(input_data->correlation_id);
 
-    /* Extract SUPI */
     location_request->supi = ogs_strdup(input_data->supi);
     ogs_assert(location_request->supi);
 
-    /* Extract AMF ID if present */
-    if (input_data->amf_id) {
-        location_request->amf_id = ogs_strdup(input_data->amf_id);
-        ogs_assert(location_request->amf_id);
-    }
+    location_request->amf_id = ogs_strdup(input_data->amf_id);
+    ogs_assert(location_request->amf_id);
 
-    /* Extract NR CGI if present */
-    if (input_data->ncgi) {
+    /* Extract NR CGI - if present */
+    if(input_data->ncgi)
+    {
         if(!ogs_sbi_parse_plmn_id(&location_request->nr_cgi.plmn_id, input_data->ncgi->plmn_id))
         {
-			ogs_error("[%s] Included NR Global Cell Identifier of serving gNB could not be extracted", location_request->supi);
+            err_msg = (char*) "Invalid NR Global Cell Identifier";
+            status = OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR;
 			goto err;
 		}
 		location_request->nr_cgi.cell_id = ogs_uint64_from_string_hexadecimal(input_data->ncgi->nr_cell_id);
     }
 
-    /* Extract LCS Indicator if present */
+    /* Extract LCS Indicator - if present */
     if(input_data->ue_location_service_ind != OpenAPI_ue_location_service_ind_NULL)
     {
 		location_request->is_molr = true;
 		location_request->lcs_service_type = input_data->ue_location_service_ind;
     }
 
-    ogs_info("[%s] Location request: SUPI=%s, AMF_ID=%s",
-            location_request->supi,
-            location_request->supi,
-            location_request->amf_id ? location_request->amf_id : "N/A");
-
-goto err; //dummy until we refactor this handler function :-)
-
-    /* Store the input message in location_request for later cleanup */
-    /* We need to keep it because it contains allocated OpenAPI objects (InputData) */
-    location_request->input_message = ogs_calloc(1, sizeof(ogs_sbi_message_t));
-    if (!location_request->input_message) {
-        ogs_error("[%s] Failed to allocate input_message",
-                location_request->supi);
-        ogs_assert(true ==
-            ogs_sbi_server_send_error(stream, OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR,
-                recvmsg, "Internal server error", NULL, NULL));
-        /* Don't free recvmsg->h here - it's shared with request->h
-         * which will be freed by the server framework */
-        ogs_sbi_message_free(recvmsg);
-        lmf_location_request_remove(location_request);
-        return OGS_ERROR;
+    /* Get supported GAD shapes and/or LCS QoS - if present*/
+    if(input_data->supported_gad_shapes)
+    {
+        location_request->gad_shapes = input_data->supported_gad_shapes;
+        input_data->supported_gad_shapes = 0; // to prevent freeing
     }
-    /* Copy the message structure - this transfers ownership of allocated members */
-    memcpy(location_request->input_message, recvmsg, sizeof(ogs_sbi_message_t));
-    /* Clear the original message to prevent double-free when caller frees it */
-    memset(recvmsg, 0, sizeof(ogs_sbi_message_t));
+
+    if(input_data->location_qo_s)
+    {
+        location_request->qos = input_data->location_qo_s;
+        input_data->location_qo_s = 0; // to prevent freeing
+    }
 
     /*
-     * Determine positioning capabilities of UE:
+     * Get supported UE positioning capabilities:
      *
-     * (a) if LCS over user plane and LPP is supported:
-     *    - subscribe for N1 messages (UPP-CMI) to AMF
-     *	  - initialize the UPP state machine and negotiate
-	 *		a secure user plane connection for LCS (UPP-CM)
-     *	  - goto b)
-     *
-	 * (b) if LPP is supported:
-     *    - subscribe for N1 messages (LPP) to AMF if needed.
-     *    - check, if LPP messages were already received within MO-LR.
-     *    - request LPP capabilities if needed.
-	 *
-     * (c) otherwise: a network-based approach must be used (e.g. ECID, NR ECID)
-     *	  - TODO ...
+     * (a) LPP support (TS 37.355),
+     * (b) LCS-UPP support (TS 24.572).
      */
-    if(input_data->lpp_message || (input_data->ue_lcs_cap && input_data->ue_lcs_cap->is_lpp_support && input_data->ue_lcs_cap->lpp_support))
+    if(input_data->ue_lcs_cap &&
+       input_data->ue_lcs_cap->is_lpp_support &&
+       input_data->ue_lcs_cap->lpp_support)
     {
-		/* Storing LPP support in LR context */
-		location_request->ue_lcs_cap.lpp = true;
-	}
+        location_request->ue_lcs_cap.lpp = true;
+    }
 
-	/*
-	 * If LCS-UP is also supported, we also initialize its state machine...
- 	 */
-	lcsup_server = lmf_get_lcs_up_server_instance();
-	if(location_request->ue_lcs_cap.lpp && input_data->ue_up_pos_caps)
-	{
-    	OpenAPI_list_for_each(input_data->ue_up_pos_caps, node) {
-        	OpenAPI_ue_up_positioning_capabilities_e val = (OpenAPI_ue_up_positioning_capabilities_e) node->data;
+    if(input_data->ue_up_pos_caps)
+    {
+        OpenAPI_list_for_each(input_data->ue_up_pos_caps, node) {
+            OpenAPI_ue_up_positioning_capabilities_e val = (OpenAPI_ue_up_positioning_capabilities_e) node->data;
 
-			if(val == OpenAPI_ue_up_positioning_capabilities_LCS_UPP)
-			{
-				/* Storing UPP support in LR context */
-		   		location_request->ue_lcs_cap.lcsupp = true;
-			}
-			else if(val == OpenAPI_ue_up_positioning_capabilities_MULTIPLE_LCS_UPP)
-			{
-				/* Multiple LCS-UP connections are supported */
-	   			location_request->ue_lcs_cap.mlcs_up = true;
-			}
-    	}
-	}
+            if(val == OpenAPI_ue_up_positioning_capabilities_LCS_UPP)
+            {
+                /* Storing UPP support in LR context */
+                location_request->ue_lcs_cap.lcsupp = true;
+            }
+            else if(val == OpenAPI_ue_up_positioning_capabilities_MULTIPLE_LCS_UPP)
+            {
+                /* Multiple LCS-UP connections are supported */
+                location_request->ue_lcs_cap.mlcs_up = true;
+            }
+        }
+    }
 
-	/* If LCS-UP is supported and a LCS-UP server is running, we create a corresponding context and try to establish a LCS-UP connection */
+    /* Copy included LPP messages */
+    if(input_data->lpp_message)
+    {
+        /*
+         * TS 29.572, 6.1.6.2.2, NOTE 5:
+         *
+         * If 3 LPP messages are received, then first LPP message shall be encoded in lppMessage IE
+         * and additional 2 LPP messages shall be encoded in lppMessageExt IE.
+         */
+        pkbuf = ogs_sbi_find_part_by_content_id(recvmsg, input_data->lpp_message->content_id);
+        ogs_assert(pkbuf);
+
+        location_request->lpp_messages[0] = ogs_pkbuf_copy(pkbuf);
+        ogs_assert(location_request->lpp_messages[0]);
+        location_request->num_lpp_messages = 1;
+
+        /* Checking if further LPP messages have been included */
+        if(input_data->lpp_message_ext)
+        {
+            OpenAPI_list_for_each(input_data->lpp_message_ext, node) {
+                payload = (OpenAPI_ref_to_binary_data_t*) node->data;
+                ogs_assert(payload);
+
+                /* Get pkbuf from multipart message body*/
+                pkbuf = ogs_sbi_find_part_by_content_id(recvmsg, payload->content_id);
+                ogs_assert(pkbuf);
+
+                /* Copy LPP message data to location request context */
+                location_request->lpp_messages[location_request->num_lpp_messages] = ogs_pkbuf_copy(pkbuf);
+                ogs_assert(location_request->lpp_messages[location_request->num_lpp_messages]);
+                location_request->num_lpp_messages++;
+            }
+        }
+
+        /*
+         * If a LPP message is included, we assume that:
+         *
+         * (a) the UE supports LPP generally,
+         * (b) this location request corresponds to a MO-LR.
+         */
+        location_request->ue_lcs_cap.lpp = true;
+        location_request->is_molr = true;
+    }
+
+    /*
+     * Ensure LPP is supported, because we currently do
+     * not support network-based positioning.
+     */
+    if(!location_request->ue_lcs_cap.lpp)
+    {
+        /*
+         * TS 29.572, 6.1.4.2.2:
+         *
+         * Table 6.1.4.2.2-2: The "cause" attribute may be used to indicate the
+         * following application error:
+         *      - POSITIONING_FAILED .
+         */
+        err_msg = (char*) "LPP support is mandatory.";
+        cause_msg = (char*) "POSITIONING_FAILED";
+        status = OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR;
+        goto err;
+    }
+
+    /* Debug output for created location request context */
+    ogs_info("[%s] Location request: LCS ID=%d, LCS QoS=%s, LPP=%s (%d messages), LCS-UPP=%s",
+            location_request->supi, location_request->correlation_id, location_request->qos ? "yes" : "no",
+            location_request->ue_lcs_cap.lpp ? "yes" : "no", location_request->num_lpp_messages,
+            location_request->ue_lcs_cap.lcsupp ? "yes" : "no");
+
+    /*
+     * If LCS-UP is supported and a LCS-UP server
+     * is running, we create a LCS-UP context.
+     */
+    lcsup_server = lmf_get_lcs_up_server_instance();
 	if(location_request->ue_lcs_cap.lcsupp && lcsup_server->initialized)
 	{
 		/* Create a LCS-UP context if it does not exist */
         if((location_request->upp.ctx = lmf_find_lcs_up_context_by_supi(location_request->supi)) == NULL)
         {
+            /* The connection establishment procedure is triggered later - if needed. */
         	location_request->upp.ctx = lmf_create_lcs_up_context(location_request->supi, location_request->ue_lcs_cap.lpp, location_request->ue_lcs_cap.mlcs_up);
             ogs_assert(location_request->upp.ctx);
+
+            ogs_info("[%s] Created a new LCS-UP context with ID=%d", location_request->supi, location_request->upp.ctx->id);
         }
-
-		/* Initialize LPP's state machine - if LPP is supported */
-		if(location_request->ue_lcs_cap.lpp)
-		{
-			memset(&e, 0, sizeof(lmf_event_t));
-        	e.lr_id = location_request->id;
-
-			/* Add received LPP message, if present */
-			if(input_data->lpp_message && (pkbuf = ogs_sbi_find_part_by_content_id(recvmsg, input_data->lpp_message->content_id)) != NULL)
-			{
-				e.message = ogs_pkbuf_copy(pkbuf);
-				ogs_assert(e.message);
-			}
-
-        	ogs_fsm_init(&location_request->lpp.sm, lpp_state_initial, lpp_state_final, &e);
-		}
 	}
 
-	/* If we are here, only LPP via control plane is possible... */
-	else if(location_request->ue_lcs_cap.lpp)
-	{
-		/* Initialize LPP's state machine */
-        memset(&e, 0, sizeof(lmf_event_t));
-        e.lr_id = location_request->id;
-
-		/* Add received LPP message, if present */
-        if(input_data->lpp_message && (pkbuf = ogs_sbi_find_part_by_content_id(recvmsg, input_data->lpp_message->content_id)) != NULL)
-        {
-			e.message = ogs_pkbuf_copy(pkbuf);
-			ogs_assert(e.message);
-		}
-
-        ogs_fsm_init(&location_request->lpp.sm, lpp_state_initial, lpp_state_final, &e);
-	}
-
-	/* Otherwise, only network-based positioning can be used... */
-    else
+    /*
+     * If LPP messages were already received, we continue with processing them.
+     * Otherwise, we request the UE's positioning capabilities.
+     */
+    if(location_request->num_lpp_messages)
     {
-		//Here, we have to subscribe for N2 (NRPPa) messages first, when we implement it in future.
-		ogs_error("[%s] No LPP/UPP support. Network-based positioning is currently not implemented.", location_request->supi);
-		goto err;
+        e = lmf_event_new(LMF_EVENT_LPP_MOLR);
     }
 
-    /* Response will be sent asynchronously when location is determined */
-    /* input_message will be freed in lmf_location_request_remove() */
+    else
+    {
+        e = lmf_event_new(LMF_EVENT_LPP_REQUEST_CAPABILITIES);
+    }
+
+    ogs_assert(e);
+    e->lr_id = location_request->id;
+    rv = ogs_queue_push(ogs_app()->queue, e);
+    if (rv != OGS_OK) {
+        ogs_event_free(e);
+
+        err_msg = (char*) "Internal server error";
+        status = OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR;
+        goto err;
+    }
+
+    /* SBI response is sent later */
     return OGS_OK;
 
 err:
-    /* Only send error if location_request still exists or can not be handled (error wasn't already sent) */
-    if (location_request->input_message) {
-        ogs_assert(true ==
-              ogs_sbi_server_send_error(stream, OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR,
-                    location_request->input_message, "Location determination failed", NULL, NULL));
-        /* Free InputData explicitly before freeing message */
-        if (location_request->input_message->InputData) {
-            OpenAPI_input_data_free(location_request->input_message->InputData);
-               location_request->input_message->InputData = NULL;
-        }
-        ogs_sbi_message_free(location_request->input_message);
-        ogs_free(location_request->input_message);
-        location_request->input_message = NULL;
-    }
-
-    /* Only remove if it wasn't already removed */
-    if (location_request->supi) {
+    /* Remove location request context if previously created */
+    if(location_request)
+    {
         lmf_location_request_remove(location_request);
     }
 
+    /* Reject DetermineLocation request by sending an error NF */
+    ogs_error("DetermineLocation request rejected.");
+    ogs_assert(true ==
+        ogs_sbi_server_send_error(stream, status, recvmsg, err_msg, NULL, cause_msg));
     return OGS_ERROR;
 }
 

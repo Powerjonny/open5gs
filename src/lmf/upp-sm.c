@@ -40,9 +40,8 @@ void upp_state_final(ogs_fsm_t *s, lmf_event_t *e)
 void upp_state_disconnected(ogs_fsm_t *s, lmf_event_t *e)
 {
 	int rv;
-	ogs_pkbuf_t *pkbuf = NULL;
-    lmf_lcs_up_context_t *context = NULL;
 
+    lmf_lcs_up_context_t *context = NULL;
 	lmf_lcs_up_server_t *lcsup_server = NULL;
 
 	ogs_upp_message_t message;

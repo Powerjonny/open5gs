@@ -330,10 +330,11 @@ int lmf_context_parse_config(void)
 lmf_location_request_t *lmf_location_request_add(void)
 {
     lmf_location_request_t *location_request = NULL;
+    lmf_event_t e;
 
     ogs_pool_alloc(&lmf_location_request_pool, &location_request);
     ogs_assert(location_request);
-    memset(location_request, 0, sizeof *location_request);
+    memset(location_request, 0, sizeof(lmf_location_request_t));
 
     location_request->id = ogs_pool_index(&lmf_location_request_pool, location_request);
     ogs_assert(location_request->id > 0 && location_request->id <= max_num_of_location_request);
@@ -356,6 +357,11 @@ lmf_location_request_t *lmf_location_request_add(void)
     location_request->lpp_cp.pkbuf = NULL;
     location_request->lpp_cp.retry_count = 0;
 
+    /* Initialize state machine(s) */
+    memset(&e, 0, sizeof(lmf_event_t));
+    e.lr_id = location_request->id;
+    ogs_fsm_init(&location_request->lpp.sm, lpp_state_initial, lpp_state_final, &e);
+
 	/* Reset LPP session parameters */
 	location_request->lpp.session.transaction.transactionNumber = -1;
 	location_request->lpp.session.sqn_tx = -1;
@@ -369,10 +375,11 @@ lmf_location_request_t *lmf_location_request_add(void)
 void lmf_location_request_remove(lmf_location_request_t *location_request)
 {
 	lmf_event_t e;
+    int i;
 
     ogs_assert(location_request);
 
-	/* Shutdown state machines (LPP, NRPPa) if enabled */
+	/* Shutdown state machine(s), if enabled */
     if(OGS_FSM_STATE(&location_request->lpp.sm))
     {
         memset(&e, 0, sizeof(lmf_event_t));
@@ -380,49 +387,48 @@ void lmf_location_request_remove(lmf_location_request_t *location_request)
         ogs_fsm_fini(&location_request->lpp.sm, &e);
     }
 
-	//TODO: if NRPPa state machine is added, we have to stop it here!
-
 	/* Delete all timers */
     CLEAR_LMF_ALL_TIMERS(location_request);
     ogs_timer_delete(location_request->lpp_cp.timer);
 
+    /* Remove location request from list */
     ogs_list_remove(&self.location_request_list, location_request);
 
     /* Clear xact pointer first to avoid double-free when ogs_sbi_xact_remove_all is called */
     location_request->xact = NULL;
 
     if (location_request->supi)
+    {
         ogs_free(location_request->supi);
+    }
+
     if (location_request->amf_id)
+    {
         ogs_free(location_request->amf_id);
-
-    if (location_request->input_message) {
-        /* Free InputData explicitly before freeing message */
-        if (location_request->input_message->InputData) {
-            OpenAPI_input_data_free(location_request->input_message->InputData);
-            location_request->input_message->InputData = NULL;
-        }
-        ogs_sbi_message_free(location_request->input_message);
-        ogs_free(location_request->input_message);
     }
-    if (location_request->output_message) {
-        ogs_sbi_message_free(location_request->output_message);
-        ogs_free(location_request->output_message);
-    }
-    if (location_request->nrppa.nrppa_pdu)
-	{
-        ogs_pkbuf_free(location_request->nrppa.nrppa_pdu);
-	}
-
-	if(location_request->lpp.message)
-	{
-		ogs_pkbuf_free(location_request->lpp.message);
-	}
 
 	if(location_request->lpp.capabilities)
 	{
 		ogs_asn_free((void*) &asn_DEF_LPP_ProvideCapabilities_r9_IEs, (void*)location_request->lpp.capabilities);
 	}
+
+    if(location_request->qos)
+    {
+        OpenAPI_location_qo_s_free(location_request->qos);
+    }
+
+    if(location_request->gad_shapes)
+    {
+        OpenAPI_list_free(location_request->gad_shapes);
+    }
+
+    for(i = 0; i < 3; i++)
+    {
+        if(location_request->lpp_messages[i])
+        {
+            ogs_pkbuf_free(location_request->lpp_messages[i]);
+        }
+    }
 
     /* ogs_sbi_xact_remove_all will remove and free all xacts (including the one we stored in xact) */
     ogs_sbi_xact_remove_all(&location_request->sbi);
@@ -450,7 +456,7 @@ void lmf_location_request_cancel(lmf_location_request_t *location_request, const
     if (stream) {
 		if(!message)
 		{
-			ptr = "Service determine-location failed";
+			ptr = "/nlmf-loc/v1/determine-location failed";
 		}
 		else
 		{
@@ -467,7 +473,7 @@ void lmf_location_request_cancel(lmf_location_request_t *location_request, const
                 location_request->supi, location_request->stream_id);
     }
 
-	ogs_info("[%s] Remove Location Request", location_request->supi);
+	ogs_info("[%s] Remove Location Request (LCS ID=%d)", location_request->supi, location_request->correlation_id);
 
     /* Remove location request */
     lmf_location_request_remove(location_request);
@@ -548,7 +554,7 @@ lmf_lcs_up_context_t* lmf_create_lcs_up_context(const char *supi, bool lpp, bool
 	if((ctx = lmf_find_lcs_up_context_by_supi(supi)) != NULL)
 	{
 		ogs_warn("[%s] LCS-UP context already exists (ID=%d).", supi, ctx->id);
-		return NULL;
+		return ctx;
 	}
 
 	/* Allocate a new LCS-UP context */
@@ -634,11 +640,27 @@ lmf_lcs_up_context_t* lmf_create_lcs_up_context(const char *supi, bool lpp, bool
 	if(ctx->terminate)
 	{
 		ogs_error("[%s] LCS-UP context's state machine could not be initialized.", supi);
+        lmf_remove_lcs_up_context_from_location_request(ctx->supi);
 		lmf_remove_lcs_up_context(ctx);
 		ctx = NULL;
 	}
 
 	return ctx;
+}
+
+void lmf_remove_lcs_up_context_from_location_request(const char *supi)
+{
+    lmf_location_request_t *location_request = NULL;
+
+    ogs_assert(supi);
+
+    ogs_list_for_each(&self.location_request_list, location_request) {
+        /* Remove LCS-UP context reference */
+        if (strcmp(location_request->supi, supi) == 0)
+        {
+            location_request->upp.ctx = NULL;
+        }
+    }
 }
 
 /* NOTE: This functions should be called when the state machine receives
@@ -667,6 +689,9 @@ void lmf_remove_lcs_up_context(lmf_lcs_up_context_t *ctx)
 
 	/* Close TLS connection if present */
 	lmf_lcs_up_context_terminate_tls(ctx);
+
+    /* Remove context references from corresponding location requests */
+    lmf_remove_lcs_up_context_from_location_request(ctx->supi);
 
 	/* Free allocated memory */
 	if(ctx->supi)

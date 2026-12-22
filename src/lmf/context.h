@@ -198,12 +198,15 @@ typedef struct lmf_location_request_s {
     ogs_lnode_t lnode;
 
     ogs_sbi_object_t sbi;                /* SBI object for transactions */
-    ogs_pool_id_t id;
+    ogs_pool_id_t id;                    /* Internal Location Request ID */
 	ogs_pool_id_t correlation_id;		 /* LCS Correlation Identifier */
 
     char *supi;                          /* UE SUPI */
     char *amf_id;                        /* AMF instance ID */
     ogs_nr_cgi_t nr_cgi;				 /* Serving NR cell identity */
+
+    OpenAPI_location_qo_s_t *qos;        /* LCS Quality of Service (QoS) */
+    OpenAPI_list_t *gad_shapes;          /* Supported GAD shapes */
 
     struct
     {
@@ -215,18 +218,16 @@ typedef struct lmf_location_request_s {
     bool is_molr;			 			 /* true if location request is a MO-LR */
     OpenAPI_ue_location_service_ind_e lcs_service_type;	/* LCS Service Indicator (Location estimate or requesting assistance data) */
 
-    ogs_sbi_message_t *input_message;    /* Location request input message */
-    pos_method_e pos_method;             /* ECID, OTDOA, etc. */
+    ogs_pkbuf_t *lpp_messages[3];        /* Included LPP messages (up to 3) of the MO-LR */
+    uint8_t num_lpp_messages;
 
     ogs_sbi_xact_t *xact;                /* Transaction for AMF communication */
 
 	/* LPP context */
 	struct
 	{
-		ogs_pool_id_t xact_id;			  					/* transaction ID to assign correct response */
 		ogs_fsm_t sm;					  					/* state machine for LPP handling */
 		bool terminate;                   					/* flag to indicate the termination of @sm */
-		ogs_pkbuf_t *message;			  					/* pending LPP message from received LR */
 
 		ogs_lpp_session_t session;		  					/* control information of current LPP session */
 		LPP_ProvideCapabilities_r9_IEs_t *capabilities;	  	/* UE's capabilities */
@@ -239,17 +240,6 @@ typedef struct lmf_location_request_s {
 	{
 		lmf_lcs_up_context_t *ctx; 		  /* LCS-UP context (reference to @context.lcs_up_context_list) */
 	} upp;
-
-    /* NRPPa context */
-	struct
-	{
-		ogs_fsm_t sm;					  /* state machine for NRPPa handling */
-    	uint32_t measurement_id;          /* NRPPa measurement ID */
-    	ogs_pkbuf_t *nrppa_pdu;           /* NRPPa PDU data */
-	} nrppa;
-
-    /* Location result */
-    ogs_sbi_message_t *output_message;   /* Location response message */
 
     /* Callback */
     ogs_sbi_client_t *client;            /* Client for callback */
@@ -321,7 +311,7 @@ int lmf_context_nf_info(void);
 const char* lmf_pos_method_to_string(pos_method_e method);
 
 /* Location request management */
-lmf_location_request_t *lmf_location_request_add(void);
+lmf_location_request_t* lmf_location_request_add(void);
 void lmf_location_request_remove(lmf_location_request_t *location_request);
 void lmf_location_request_remove_all(void);
 void lmf_location_request_cancel(lmf_location_request_t *location_request, const char *message, int result_code);
@@ -334,6 +324,7 @@ lmf_location_request_t *lmf_location_request_find_by_lcs_id(ogs_pool_id_t id);
 /* LCS-UP context management */
 lmf_lcs_up_context_t* lmf_create_lcs_up_context(const char *supi, bool lpp, bool mlcs_up);
 void lmf_remove_lcs_up_context(lmf_lcs_up_context_t *ctx);
+void lmf_remove_lcs_up_context_from_location_request(const char *supi);
 
 lmf_lcs_up_context_t* lmf_find_lcs_up_context_by_id(ogs_pool_id_t id);
 lmf_lcs_up_context_t* lmf_find_lcs_up_context_by_supi(const char *supi);

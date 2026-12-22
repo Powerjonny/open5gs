@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2019 by Sukchan Lee <acetcom@gmail.com>
+ * Copyright (C) 2026 by Nico Kalis <nico.kalis@uni-rostock.de>
  *
  * This file is part of Open5GS.
  *
@@ -215,54 +215,22 @@ void lpp_state_idle(ogs_fsm_t *s, lmf_event_t *e)
 start:
     switch (e->h.id) {
 	    case OGS_FSM_ENTRY_SIG:
-			/* If there is already a LPP message that was included in a LR */
-            if(e->message)
+            break;
+
+        case LMF_EVENT_LPP_MOLR:
+            /* If we do not have any LPP messages, we continue with requesting capabilities. */
+            if(!location_request->num_lpp_messages)
             {
-                location_request->lpp.message = e->message;
-				e->message = 0;
+                ogs_warn("[%s] LMF_EVENT_LPP_MOLR triggered without LPP messages.", location_request->supi);
+                e->h.id = LMF_EVENT_LPP_REQUEST_CAPABILITIES;
+                goto start;
             }
 
-	        ogs_assert(location_request->supi);
-			if(location_request->lpp.message)
-			{
-				e->h.id = LMF_EVENT_LPP_MESSAGE_CP;
-				e->message = location_request->lpp.message;
-				location_request->lpp.message = 0;
-				goto start;
-			}
+            
 
-			/* Otherwise, we fall through to request the target UE's capabilities if they are unknown. */
-			if(location_request->lpp.capabilities)
-			{
-				//TODO: For research tests, we return here and send response to AMF for location determination.
-				//TODO: In future, we do other things probably here ... :-)
-
-				ogs_sbi_message_t sendmsg;
-	            ogs_sbi_response_t *response = NULL;
-				ogs_sbi_stream_t *stream = NULL;
-
-    	        /* Build response message for assumption: UE requested assistance data */
-				if(location_request->stream_id && (stream = ogs_sbi_stream_find_by_id(location_request->stream_id)) != NULL)
-				{
-					memset(&sendmsg, 0, sizeof(sendmsg));
-            	    response = ogs_sbi_build_response(&sendmsg, OGS_SBI_HTTP_STATUS_NO_CONTENT);
-                	ogs_assert(response);
-                	ogs_assert(true == ogs_sbi_server_send_response(stream, response));
-					location_request->stream_id = 0;
-				}
-
-				location_request->lpp.terminate = true;
-
-				break;
-			}
+            break;
 
 		case LMF_EVENT_LPP_REQUEST_CAPABILITIES:
-
-			/* FIXME: We switch to user plane if LR's Correlation ID is even...*/
-			if(location_request->correlation_id % 2 == 0)
-			{
-				LMF_LR_SWITCH_TO_UP(location_request);
-			}
 
 			/* Resetting timer for LPP over CP */
 	        CLEAR_LMF_LR_TIMER(location_request->lpp_cp);
@@ -443,8 +411,8 @@ end:
                		     */
                     	 location_request->lpp.terminate = true; //the caller frees everything (because ogs_fsm_dispatch checks state transition. So we can not remove everythi>
 	                } else {
-         	           /* Retransmission of the last LPP message */
-            	        location_request->lpp_cp.retry_count++;
+                        /* Retransmission of the last LPP message */
+                        location_request->lpp_cp.retry_count++;
                     	ogs_assert(location_request->lpp_cp.pkbuf);
                 	    ogs_info("[%s] Retransmission %d/%d of LPP message (SQN=%ld)", location_request->supi, location_request->lpp_cp.retry_count, lmf_timer_cfg(LMF_TIMER_LPP)->max_count, location_request->lpp.session.sqn_tx);
                     	rv = lpp_send_to_amf(location_request, location_request->lpp_cp.pkbuf, LMF_TIMER_LPP);
@@ -464,7 +432,7 @@ end:
 			break;
 	}
 
-	/* Free received encoded LPP message if present */
+	/* Free received LPP message if present */
 	if(e->message)
 	{
 		ogs_pkbuf_free(e->message);
