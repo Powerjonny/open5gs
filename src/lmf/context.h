@@ -70,18 +70,11 @@ typedef struct lmf_lcs_up_server_s {
 
 typedef struct lmf_context_s {
     ogs_list_t location_request_list;  	/* Active location requests */
-	ogs_list_t subscriptions;			/* Active subscriptions for N1/N2 message notifications via AMF */
 	ogs_list_t lcs_up_context_list;		/* Active LCS-UP connections */
 	lmf_lcs_up_server_t lcsup_server;	/* Server for LCS-UP interactions */
 } lmf_context_t;
 
 /* Helper structures to pass multiple parameters as void* */
-typedef struct lmf_subscribe_params_s
-{
-    OpenAPI_n1_message_class_e n1;
-    OpenAPI_n2_information_class_e n2;
-} lmf_subscribe_params_t;
-
 typedef struct lmf_n1n2_message_params_s
 {
     struct {
@@ -121,21 +114,6 @@ typedef enum {
 	POS_LAST_ITEM
 } pos_method_e;
 
-/* N1/N2 subscription structure of a target UE */
-typedef struct lmf_subscription_s {
-	ogs_lnode_t lnode;
-
-	char *supi;								/* SUPI of corresponding UE */
-	char *amf_id;							/* NF ID of target AMF */
-
-	ogs_pool_id_t id;						/* Internal ID */
-
-	bool is_n1;								/* true, if subscription is for N1 messages */
-
-	char *uri;								/* HTTP header.location entry */
-	char *sid;								/* subscription ID on AMF side */
-} lmf_subscription_t;
-
 /* TLS context of secure LCS-UP connection */
 typedef struct lmf_tls_context_s {
 	lmf_lcs_up_base_e base;
@@ -172,8 +150,6 @@ typedef struct lmf_lcs_up_context_s {
 
 	ogs_pool_id_t id;						/* Binding ID of LCS-UP connection */
 	ogs_upp_cm_lcs_up_address_t address;	/* LMF LCS-UP address */
-
-	lmf_subscription_t *subscription;		/* N1 subscription for UPP-CM notifications */
 
 	OpenAPI_up_connection_status_e status;  /* LCS-UP connection status */
 
@@ -248,7 +224,6 @@ typedef struct lmf_location_request_s {
 	struct
 	{
 		ogs_pool_id_t xact_id;			  					/* transaction ID to assign correct response */
-		lmf_subscription_t *subscription; 					/* subscription for LPP notifications (reference to @context.subscriptions) */
 		ogs_fsm_t sm;					  					/* state machine for LPP handling */
 		bool terminate;                   					/* flag to indicate the termination of @sm */
 		ogs_pkbuf_t *message;			  					/* pending LPP message from received LR */
@@ -268,8 +243,6 @@ typedef struct lmf_location_request_s {
     /* NRPPa context */
 	struct
 	{
-		ogs_pool_id_t xact_id;		 	  /* ID of subscription request */
-		lmf_subscription_t *subscription; /* subscription */
 		ogs_fsm_t sm;					  /* state machine for NRPPa handling */
     	uint32_t measurement_id;          /* NRPPa measurement ID */
     	ogs_pkbuf_t *nrppa_pdu;           /* NRPPa PDU data */
@@ -357,13 +330,6 @@ lmf_location_request_t *lmf_location_request_find_by_id(ogs_pool_id_t id);
 lmf_location_request_t *lmf_location_request_try_find_by_id(ogs_pool_id_t id);
 lmf_location_request_t *lmf_location_request_find_by_supi(const char *supi);
 lmf_location_request_t *lmf_location_request_find_by_lcs_id(ogs_pool_id_t id);
-
-/* Subscription management */
-lmf_subscription_t* lmf_create_subscription(const char *supi, bool is_n1);
-void lmf_remove_subscription(lmf_subscription_t *subscription);
-
-lmf_subscription_t* lmf_find_subscription(const char *supi, const char *amf_id, bool is_n1);
-lmf_subscription_t* lmf_find_subscription_by_subscription_id(const char *id);
 
 /* LCS-UP context management */
 lmf_lcs_up_context_t* lmf_create_lcs_up_context(const char *supi, bool lpp, bool mlcs_up);

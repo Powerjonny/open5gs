@@ -155,7 +155,7 @@ ogs_sbi_request_t *amf_namf_comm_build_registration_status_update(
 }
 
 ogs_sbi_request_t *amf_namf_comm_build_n1_message_notification(
-        amf_ue_t *amf_ue, ogs_pkbuf_t *pkbuf, ogs_pool_id_t subscription_id, const char *cb_uri, OpenAPI_n1_message_class_e n1_class, ogs_pool_id_t lcs_correlation_id)
+        amf_ue_t *amf_ue, ogs_pkbuf_t *pkbuf, const char *cb_uri, OpenAPI_n1_message_class_e n1_class, ogs_pool_id_t lcs_correlation_id)
 {
 	int rv;
 	const char *content_id = "n1-message";
@@ -203,16 +203,9 @@ ogs_sbi_request_t *amf_namf_comm_build_n1_message_notification(
 	message.N1Notification = &n1_notification;
 	n1_notification.n1_message_container = &n1_message_container;
 
-	/* Subscription ID if available, "implicit" otherwise ~> TS 29.518, 6.1.6.2.16 */
-	if(subscription_id)
-	{
-		n1_notification.n1_notify_subscription_id = ogs_msprintf("%d", subscription_id);
-	}
-	else
-	{
-		n1_notification.n1_notify_subscription_id = ogs_strdup("implicit");
-	}
-	ogs_assert(subscription_id);
+	/* Build implicit subscription (TS 29.518, 6.1.6.2.16) */
+	n1_notification.n1_notify_subscription_id = ogs_strdup("implicit");
+    ogs_assert(n1_notification.n1_notify_subscription_id);
 
 	/* N1 message container */
 	n1_message_container.n1_message_class = n1_class;
@@ -260,7 +253,7 @@ end:
 		ogs_free(n1_notification.lcs_correlation_id);
 	}
 
-	if(pkbuf && !request)
+	if(pkbuf)
 	{
 		ogs_pkbuf_free(pkbuf);
 	}

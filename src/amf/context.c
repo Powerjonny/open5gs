@@ -31,7 +31,6 @@ static OGS_POOL(amf_sess_pool, amf_sess_t);
 
 static OGS_POOL(m_tmsi_pool, amf_m_tmsi_t);
 
-static OGS_POOL(amf_subscription_pool, amf_subscription_t);
 static OGS_POOL(amf_lcs_up_context_pool, lcs_up_context_t);
 static OGS_POOL(amf_location_request_pool, amf_location_request_t);
 
@@ -62,7 +61,6 @@ void amf_context_init(void)
 
     ogs_list_init(&self.ngap_list);
     ogs_list_init(&self.ngap_list6);
-	ogs_list_init(&self.subscriptions);
 	ogs_list_init(&self.lcs_up_context_list);
 	ogs_list_init(&self.location_request_list);
 
@@ -72,7 +70,6 @@ void amf_context_init(void)
     ogs_pool_init(&ran_ue_pool, ogs_global_conf()->max.ue);
     ogs_pool_init(&amf_sess_pool, ogs_app()->pool.sess);
 
-	ogs_pool_init(&amf_subscription_pool, OGS_MAX_NUM_OF_N1N2_SUBSCRIPTIONS*ogs_global_conf()->max.ue);
 	ogs_pool_init(&amf_lcs_up_context_pool, ogs_global_conf()->max.ue);
 	ogs_pool_init(&amf_location_request_pool, ogs_global_conf()->max.ue);
 
@@ -102,23 +99,12 @@ void amf_context_init(void)
 
 void amf_context_final(void)
 {
-	amf_subscription_t *subscription, *next_subscription;
 	lcs_up_context_t *lcs_up_context = NULL;
 
     ogs_assert(context_initialized == 1);
 
     amf_gnb_remove_all();
     amf_ue_remove_all();
-
-	/* Delete all N1/N2 subscriptions */
-    if(ogs_list_count(&self.subscriptions))
-    {
-        ogs_warn("Remove %d active subscriptions", ogs_list_count(&self.subscriptions));
-        ogs_list_for_each_safe(&self.subscriptions, next_subscription, subscription) {
-            ogs_assert(subscription);
-            amf_remove_n1n2_subscription(subscription);
-        }
-    }
 
 	/* Delete all LCS-UP contexts */
 	if(ogs_list_count(&self.lcs_up_context_list))
@@ -148,7 +134,6 @@ void amf_context_final(void)
     ogs_pool_final(&amf_ue_pool);
     ogs_pool_final(&ran_ue_pool);
     ogs_pool_final(&amf_gnb_pool);
-	ogs_pool_final(&amf_subscription_pool);
 	ogs_pool_final(&amf_lcs_up_context_pool);
     ogs_pool_final(&amf_location_request_pool);
 
@@ -3203,235 +3188,6 @@ void amf_ue_save_to_release_session_list(amf_ue_t *amf_ue)
             OpenAPI_list_add(amf_ue->to_release_session_list, psi);
         }
     }
-}
-
-amf_subscription_t*
-amf_create_n1n2_subscription(const char *supi, OpenAPI_ue_n1_n2_info_subscription_create_data_t *input)
-{
-	amf_subscription_t *subscription = NULL;
-
-	ogs_assert(supi);
-	ogs_assert(input);
-	ogs_assert((input->n1_notify_callback_uri && input->n1_message_class) || (input->n2_notify_callback_uri && input->n2_information_class));
-
-	ogs_pool_alloc(&amf_subscription_pool, &subscription);
-	ogs_assert(subscription);
-
-	subscription->id = ogs_pool_index(&amf_subscription_pool, subscription);
-	ogs_assert(subscription->id > 0 && subscription->id <= OGS_MAX_NUM_OF_N1N2_SUBSCRIPTIONS*ogs_global_conf()->max.ue);
-
-	/* SUPI */
-	subscription->supi = ogs_strdup(supi);
-
-	/* NF ID IE */
-	if(input->nf_id)
-    {
-        subscription->nf_id = input->nf_id;
-        input->nf_id = NULL;
-    }
-
-    /*
-     * TS 29.518, 6.1.6.2.12:
-     * This IE shall be present if the subscription is for "NRPPa" N2 information class
-     * and/or "LPP" N1 information class.
-     */
-    else if((input->n1_message_class && input->n1_message_class == OpenAPI_n1_message_class_LPP)
-        || (input->n2_information_class && input->n2_information_class == OpenAPI_n2_information_class_NRPPa))
-    {
-		input->nf_id = subscription->nf_id;
-		ogs_free(subscription->supi);
-        ogs_pool_id_free(&amf_subscription_pool, subscription);
-		ogs_error("[%s] Invalid N1N2Subscription received.", supi);
-		return NULL;
-    }
-
-	/* N1 message class IEs */
-	if(input->n1_message_class)
-	{
-		subscription->uri_n1 = input->n1_notify_callback_uri;
-		input->n1_notify_callback_uri = NULL; /* Copy pointer address and set to null to prevent double-free */
-		subscription->is_n1 = true;
-	}
-
-	/* N2 information class IEs */
-	if(input->n2_information_class)
-	{
-		subscription->uri_n2 = input->n2_notify_callback_uri;
-        input->n2_notify_callback_uri = NULL; /* Copy pointer address and set to null to prevent double-free */
-	}
-
-	/* Adding subscription to list */
-	ogs_list_add(&self.subscriptions, subscription);
-
-	return subscription;
-}
-
-amf_subscription_t* amf_find_n1n2_subscription(const char *supi, OpenAPI_ue_n1_n2_info_subscription_create_data_t *input)
-{
-	amf_subscription_t *subscription = NULL, *next_subscription = NULL;
-
-	bool n1_matched, n2_matched, nfid_matched;
-
-	ogs_assert(supi);
-	ogs_assert(input);
-	ogs_assert((input->n1_notify_callback_uri && input->n1_message_class) || (input->n2_notify_callback_uri && input->n2_information_class));
-
-	/* Return directly if list is empty */
-    if(!ogs_list_count(&self.subscriptions))
-    {
-        return NULL;
-    }
-
-	/* Loop over list elements to find a suitable subscription */
-    ogs_list_for_each_safe(&self.subscriptions, next_subscription, subscription) {
-        ogs_assert(subscription);
-
-		n1_matched = false;
-		n2_matched = false;
-		nfid_matched = false;
-
-		/* Check SUPI */
-        if(strcmp(supi, subscription->supi) != 0)
-        {
-            continue;
-        }
-
-		/* N1 message class IEs */
-	    if(input->n1_message_class)
-    	{
-			if(strcmp(subscription->uri_n1, input->n1_notify_callback_uri) == 0)
-			{
-				n1_matched = true;
-			}
-    	}
-		else
-		{
-			n1_matched = true;
-		}
-
-    	/* N2 information class IEs */
-    	if(input->n2_information_class)
-    	{
-        	if(strcmp(subscription->uri_n2, input->n2_notify_callback_uri) == 0)
-			{
-				n2_matched = true;
-			}
-    	}
-		else
-		{
-			n2_matched = true;
-		}
-
-		/* NF ID (optional) */
-		if(input->nf_id)
-		{
-			if(strcmp(subscription->nf_id, input->nf_id) == 0)
-			{
-				nfid_matched = true;
-			}
-		}
-		else
-		{
-			nfid_matched = true;
-		}
-
-		/* Return subscription if all inputs matched */
-		if(n1_matched && n2_matched && nfid_matched)
-		{
-			return subscription;
-		}
-	}
-
-	return NULL;
-}
-
-void
-amf_remove_n1n2_subscription(amf_subscription_t *subscription)
-{
-	ogs_assert(subscription);
-
-	/* Remove from AMF UE context list */
-	ogs_list_remove(&self.subscriptions, subscription);
-
-	/* Free allocated memory */
-	if(subscription->uri_n1)
-    {
-    	ogs_free(subscription->uri_n1);
-    }
-
-    if(subscription->uri_n2)
-    {
-    	ogs_free(subscription->uri_n2);
-   	}
-
-    if(subscription->nf_id)
-    {
-    	ogs_free(subscription->nf_id);
-    }
-
-	if(subscription->supi)
-	{
-		ogs_free(subscription->supi);
-	}
-
-	/* Remove subscription from pool */
-    ogs_pool_id_free(&amf_subscription_pool, subscription);
-
-	return;
-}
-
-amf_subscription_t*
-amf_find_n1n2_subscription_by_type(const char *supi, bool is_n1, const char *nfid)
-{
-	amf_subscription_t *subscription = NULL, *next_subscription = NULL;
-
-	ogs_assert(supi);
-
-	/* Return directly if list is empty */
-	if(!ogs_list_count(&self.subscriptions))
-	{
-		return NULL;
-	}
-
-	/* Loop over list elements to find a suitable subscription */
-	ogs_list_for_each_safe(&self.subscriptions, next_subscription, subscription) {
-        ogs_assert(subscription);
-
-		if(strcmp(supi, subscription->supi) != 0)
-		{
-			continue;
-		}
-
-		/* If NF ID is also provided, check if it matches with the current subscription - if present */
-		if(nfid && subscription->nf_id && strcmp(nfid, subscription->nf_id) != 0)
-		{
-			continue;
-		}
-
-		/* N1 */
-		if(is_n1 && !subscription->is_n1)
-		{
-			continue;
-		}
-
-		return subscription;
-	}
-
-	return NULL;
-}
-
-amf_subscription_t* amf_find_n1n2_subscription_by_id(ogs_pool_id_t id)
-{
-	amf_subscription_t *subscription = NULL;
-
-    if (id <= 0 || id > OGS_MAX_NUM_OF_N1N2_SUBSCRIPTIONS*ogs_global_conf()->max.ue)
-        return NULL;
-
-    subscription = ogs_pool_find(&amf_subscription_pool, id);
-    if (!subscription)
-        return NULL;
-
-    return subscription;
 }
 
 lcs_up_context_t* amf_create_lcs_up_context(const char *supi, ogs_sbi_nf_instance_t *lmf)

@@ -28,12 +28,10 @@ int __lmf_log_domain;
 
 static OGS_POOL(lmf_location_request_pool, lmf_location_request_t);
 static OGS_POOL(lmf_lcs_up_context_pool, lmf_lcs_up_context_t);
-static OGS_POOL(lmf_subscription_pool, lmf_subscription_t);
 
 static int context_initialized = 0;
 
 static int max_num_of_location_request = 0;
-static int max_num_of_subscriptions = 0;
 //static int max_num_of_upp_connection = 8; //TODO: allow setting this value via config file in future!
 
 void lmf_context_init(void)
@@ -49,15 +47,11 @@ void lmf_context_init(void)
 	ogs_log_install_domain(&__ogs_upp_domain, "upp", ogs_core()->log.level);
 
 #define MAX_NUM_OF_LOCATION_REQUEST 32
-#define MAX_NUM_OF_SUBSCRIPTIONS 32
     max_num_of_location_request = ogs_global_conf()->max.ue * MAX_NUM_OF_LOCATION_REQUEST;
     ogs_pool_init(&lmf_location_request_pool, max_num_of_location_request);
 	ogs_pool_init(&lmf_lcs_up_context_pool, ogs_global_conf()->max.ue);	//one LCS-UP connection per UE
-	max_num_of_subscriptions = ogs_global_conf()->max.ue * MAX_NUM_OF_SUBSCRIPTIONS;
-	ogs_pool_init(&lmf_subscription_pool, max_num_of_subscriptions); //32 subscriptions per UE
 
     ogs_list_init(&self.location_request_list);
-	ogs_list_init(&self.subscriptions);
 	ogs_list_init(&self.lcs_up_context_list);
 
 	memset(&self.lcsup_server, 0, sizeof(lmf_lcs_up_server_t));
@@ -534,112 +528,6 @@ lmf_location_request_t *lmf_location_request_find_by_lcs_id(ogs_pool_id_t id)
 		if(id == location_request->correlation_id)
 		{
 			return location_request;
-		}
-	}
-
-	return NULL;
-}
-
-/* ##################################################################### */
-/* ########################## SUBSCRIPTION ############################# */
-/* ##################################################################### */
-
-lmf_subscription_t* lmf_create_subscription(const char *supi, bool is_n1) {
-
-	lmf_subscription_t *subscription = NULL;
-
-	ogs_assert(supi);
-
-	/* Allocate a new subscription entry */
-	ogs_pool_alloc(&lmf_subscription_pool, &subscription);
-    ogs_assert(subscription);
-    memset(subscription, 0, sizeof(lmf_subscription_t));
-
-    subscription->id = ogs_pool_index(&lmf_subscription_pool, subscription);
-    ogs_assert(subscription->id > 0 && subscription->id <= max_num_of_subscriptions);
-
-	/* Initialize created subscription */
-	subscription->supi = ogs_strdup(supi);
-	ogs_assert(subscription->supi);
-	subscription->is_n1 = is_n1;
-
-	/* Adding subscription to LMF's internal list */
-	ogs_list_add(&self.subscriptions, subscription);
-
-	return subscription;
-}
-
-
-void lmf_remove_subscription(lmf_subscription_t *subscription) {
-
-	ogs_assert(subscription);
-
-	/* Remove target subscription from list */
-	ogs_list_remove(&self.subscriptions, subscription);
-
-	/* Free allocated memory */
-	if(subscription->supi)
-	{
-		ogs_free(subscription->supi);
-	}
-
-	if(subscription->amf_id)
-	{
-		ogs_free(subscription->amf_id);
-	}
-
-	if(subscription->uri)
-	{
-		ogs_free(subscription->uri);
-	}
-
-	if(subscription->sid)
-	{
-		ogs_free(subscription->sid);
-	}
-
-	ogs_pool_id_free(&lmf_subscription_pool, subscription);
-}
-
-lmf_subscription_t* lmf_find_subscription(const char *supi, const char *amf_id, bool is_n1)
-{
-	lmf_subscription_t *subscription = NULL;
-
-	ogs_assert(supi);
-
-	ogs_list_for_each(&self.subscriptions, subscription) {
-        if (subscription->supi &&
-            strcmp(subscription->supi, supi) == 0)
-		{
-			/* Check if subscription is for N1 messages */
-			if(is_n1 && !subscription->is_n1)
-			{
-				continue;
-			}
-
-			/* IF AMF ID is provided, check for match */
-            if(amf_id && subscription->amf_id && strcmp(subscription->amf_id, amf_id) != 0)
-            {
-              	continue;
-            }
-
-            return subscription;
- 		}
-    }
-
-	return NULL;
-}
-
-lmf_subscription_t* lmf_find_subscription_by_subscription_id(const char *id)
-{
-	lmf_subscription_t *subscription = NULL;
-
-    ogs_assert(id);
-
-    ogs_list_for_each(&self.subscriptions, subscription) {
-		if(strcmp(subscription->sid, id) == 0)
-		{
-			return subscription;
 		}
 	}
 

@@ -117,7 +117,7 @@ void amf_sbi_send_release_all_sessions(
 bool amf_sbi_send_n1_n2_failure_notify(
         amf_sess_t *sess, OpenAPI_n1_n2_message_transfer_cause_e cause);
 
-bool amf_sbi_send_n1_message_notification(amf_ue_t *amf_ue, ogs_sbi_client_t *client, ogs_pkbuf_t *message, const char *cb_uri, ogs_pool_id_t subscription_id, OpenAPI_n1_message_class_e n1_class, ogs_pool_id_t lcs_correlation_id);
+bool amf_sbi_send_n1_message_notification(amf_ue_t *amf_ue, ogs_sbi_client_t *client, ogs_pkbuf_t *message, const char *cb_uri, OpenAPI_n1_message_class_e n1_class, ogs_pool_id_t lcs_correlation_id);
 
 void amf_sbi_get_subscription_from_nrf_by_nfid(char *nf_id, OpenAPI_notification_type_e type, void *mclass, amf_subscription_t *subscription);
 

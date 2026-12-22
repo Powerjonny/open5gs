@@ -313,34 +313,15 @@ void lmf_state_operational(ogs_fsm_t *s, lmf_event_t *e)
                     CASE(OGS_SBI_RESOURCE_NAME_N1_N2_MESSAGES)
                         SWITCH(message.h.method)
                         CASE(OGS_SBI_HTTP_METHOD_POST)
-                            /* /ue-contexts/imsi-.../n1-n2-messages/subscriptions */
-                           SWITCH(message.h.resource.component[3])
-                            CASE(OGS_SBI_RESOURCE_NAME_SUBSCRIPTIONS)
-                                ogs_debug("[%s] Handling N1/N2 subscription response (xact ID=%d)", supi, sbi_xact_id);
-                                if(e->h.sbi.response->status == OGS_SBI_HTTP_STATUS_CREATED)
-                                {
-                                    lmf_namf_handle_n1n2_subscription_response(
-                                        OGS_OK, &message, &sbi_params, sbi_xact_id);
-                                }
-                                else
-                                {
-                                    lmf_namf_handle_n1n2_subscription_response(
-                                        OGS_ERROR, &message, &sbi_params, sbi_xact_id);
-                                }
-                                break;
-                            DEFAULT
-                                /* Fallback: If no subscription response was received,
-                                    we assume a N1N2 message transfer response... */
-                                if(e->h.sbi.response->status == OGS_SBI_HTTP_STATUS_ACCEPTED ||
-                                    e->h.sbi.response->status == OGS_SBI_HTTP_STATUS_OK)
-                                {
-                                    lmf_namf_handle_n1n2_message_transfer_response(&message, &sbi_params);
-                                }
-                                else
-                                {
-                                    ogs_warn("[%s] N1N2MessageTransfer failed (status=%d)", supi, e->h.sbi.response->status);
-                                }
-                            END
+                            if(e->h.sbi.response->status == OGS_SBI_HTTP_STATUS_ACCEPTED ||
+                               e->h.sbi.response->status == OGS_SBI_HTTP_STATUS_OK)
+                            {
+                                lmf_namf_handle_n1n2_message_transfer_response(&message, &sbi_params);
+                            }
+                            else
+                            {
+                                ogs_warn("[%s] N1N2MessageTransfer failed (status=%d)", supi, e->h.sbi.response->status);
+                            }
                             break;
 
                         DEFAULT
@@ -561,6 +542,7 @@ void lmf_state_operational(ogs_fsm_t *s, lmf_event_t *e)
 
      /* Events that are related to UPP will be forwarded to its state machine */
 	 case LMF_EVENT_UPP_CONNECTION_ESTABLISHMENT:
+     case LMF_EVENT_UPP_CONNECTION_RELEASE:
 	 case LMF_EVENT_UPP_TIMER:
 	 case LMF_EVENT_UPP_MESSAGE:
         lcs_up_context = lmf_find_lcs_up_context_by_id(e->binding_id);

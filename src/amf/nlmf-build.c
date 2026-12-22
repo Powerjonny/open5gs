@@ -360,7 +360,7 @@ amf_nlmf_build_determine_location_request(amf_ue_t *amf_ue, void *data)
         OpenAPI_list_free(input.supported_gad_shapes);
     }
 
-    //TODO: Check, if this is correct.
+    /* Free allocated pkbufs */
     for(i = 0; i < 3; i++)
     {
         if(pkbuf[i])

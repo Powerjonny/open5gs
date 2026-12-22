@@ -27,8 +27,6 @@
 extern "C" {
 #endif
 
-void lmf_namf_handle_n1n2_subscription_response(
-        int status, ogs_sbi_message_t *message, void *data, ogs_pool_id_t xact_id);
 void lmf_namf_handle_n1n2_message_transfer_response(
         ogs_sbi_message_t *message, void *data);
 

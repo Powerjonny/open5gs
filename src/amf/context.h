@@ -191,7 +191,6 @@ typedef struct amf_context_s {
         } t3502, t3512;
     } time;
 
-    ogs_list_t subscriptions;       /* Active N1/N2 subscriptions */
 	ogs_list_t lcs_up_context_list; /* LCS-UP context list */
 	ogs_list_t location_request_list; /* location request list */
 } amf_context_t;
@@ -1180,13 +1179,6 @@ ogs_s_nssai_t *amf_find_s_nssai(
 
 amf_m_tmsi_t *amf_m_tmsi_alloc(void);
 int amf_m_tmsi_free(amf_m_tmsi_t *tmsi);
-
-/* N1N2 subscription management */
-amf_subscription_t* amf_create_n1n2_subscription(const char *supi, OpenAPI_ue_n1_n2_info_subscription_create_data_t *input);
-void amf_remove_n1n2_subscription(amf_subscription_t *subscription);
-amf_subscription_t* amf_find_n1n2_subscription(const char *supi, OpenAPI_ue_n1_n2_info_subscription_create_data_t *input);
-amf_subscription_t* amf_find_n1n2_subscription_by_type(const char *supi, bool is_n1, const char *nfid);
-amf_subscription_t* amf_find_n1n2_subscription_by_id(ogs_pool_id_t id);
 
 /* LCS-UP context management */
 lcs_up_context_t* amf_create_lcs_up_context(const char *supi, ogs_sbi_nf_instance_t *lmf);

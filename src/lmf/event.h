@@ -31,25 +31,14 @@ typedef enum {
 
 	LMF_EVENT_UPP_MESSAGE,					/* triggered when a UPP message has been received */
 	LMF_EVENT_UPP_TIMER,					/* triggered when a UPP related timer is set/expired */
-	LMF_EVENT_UPP_CONNECTION_ESTABLISHMENT,	/* triggered when N1 notifications were successfully subscribed to AMF and we are in disconnected state OR
-											   the AMF invokes the Nlmf_Location_UPConfig Request service operation (TS 24.572, 6.2.2.1) */
+	LMF_EVENT_UPP_CONNECTION_ESTABLISHMENT,	/* triggered e.g., when the AMF invokes the Nlmf_Location_UPConfig Request service operation (TS 24.572, 6.2.2.1) */
 	LMF_EVENT_UPP_CONNECTION_RELEASE,		/* triggered when a the inactivity timer of an active LCS-UP connection expires OR a CONNECTION RELEASE REQUEST
 											   has been received from a UE */
 
 	LMF_EVENT_LPP_TIMER,
 	LMF_EVENT_LPP_MESSAGE_CP,				/* triggered when a LPP message has been received via control plane (e.g. as part of a MO-LR) */
 	LMF_EVENT_LPP_MESSAGE_UP,				/* triggered when a LPP message has been received via user plane */
-	LMF_EVENT_LPP_REQUEST_CAPABILITIES,		/* triggered when LPP notifications were successfully subscribed to AMF and no LPP message has been previously received */
-/*    LMF_EVENT_NGAP_MESSAGE,
-    AMF_EVENT_NGAP_TIMER,
-    AMF_EVENT_NGAP_LO_ACCEPT,
-    AMF_EVENT_NGAP_LO_SCTP_COMM_UP,
-    AMF_EVENT_NGAP_LO_CONNREFUSED,
-
-    AMF_EVENT_5GMM_MESSAGE,
-    AMF_EVENT_5GMM_TIMER,
-    AMF_EVENT_5GSM_MESSAGE,
-    AMF_EVENT_5GSM_TIMER,*/
+	LMF_EVENT_LPP_REQUEST_CAPABILITIES,		/* triggered when UE positioning capabilities are needed */
 
     MAX_NUM_OF_LMF_EVENT,
 

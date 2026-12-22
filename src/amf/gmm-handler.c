@@ -1183,7 +1183,7 @@ static int gmm_handle_positioning_payload(amf_ue_t *amf_ue,
 	ogs_sbi_nf_instance_t *nf = NULL;
 	ogs_sbi_nf_info_t *nf_info = NULL;
 	lcs_up_context_t *ctx = NULL;
-	amf_subscription_t subscription, *sptr = NULL;
+	amf_subscription_t subscription;
 	ogs_pkbuf_t *pkbuf = NULL;
 	amf_location_request_t *location_request = NULL;
 
@@ -1385,29 +1385,20 @@ upcfg:
 
 				/* Looking for a corresponding subscription */
 				memset(&subscription, 0, sizeof(subscription));
-				sptr = amf_find_n1n2_subscription_by_type(amf_ue->supi, true, ctx->lmf_id);
-				if(!sptr)
-				{
-					/*
-					 * TS 29.518, 6.1.5.4.2:
-					 *
-				     * The callback URI for N1 message notification may also be obtained from the NRF, if the
-                     * NF Service Consumer has registered it in the NF Profile with the NRF.
-					 */
-					amf_sbi_get_subscription_from_nrf_by_nfid(ctx->lmf_id, OpenAPI_notification_type_N1_MESSAGES, (void*) OpenAPI_n1_message_class_UPP_CM, &subscription);
-					if(!subscription.uri_n1)
-					{
-						ogs_error("[%s] No subscription found from LMF [%s] for class %s.",
-								amf_ue->supi, ctx->lmf_id, OpenAPI_n1_message_class_ToString(OpenAPI_n1_message_class_UPP_CM));
-						err_cause = OGS_5GMM_CAUSE_PAYLOAD_WAS_NOT_FORWARDED;
-						goto err;
-					}
-				}
 
-				else
+    			/*
+				 * TS 29.518, 6.1.5.4.2:
+				 *
+			     * The callback URI for N1 message notification may also be obtained from the NRF, if the
+                 * NF Service Consumer has registered it in the NF Profile with the NRF.
+	    		 */
+				amf_sbi_get_subscription_from_nrf_by_nfid(ctx->lmf_id, OpenAPI_notification_type_N1_MESSAGES, (void*) OpenAPI_n1_message_class_UPP_CM, &subscription);
+				if(!subscription.uri_n1)
 				{
-					/* Copy subscription data if found in AMF context */
-					memcpy(&subscription, sptr, sizeof(subscription));
+					ogs_error("[%s] No subscription found from LMF [%s] for class %s.",
+							amf_ue->supi, ctx->lmf_id, OpenAPI_n1_message_class_ToString(OpenAPI_n1_message_class_UPP_CM));
+					err_cause = OGS_5GMM_CAUSE_PAYLOAD_WAS_NOT_FORWARDED;
+					goto err;
 				}
 
 				if(!subscription.client[0])
@@ -1425,11 +1416,7 @@ upcfg:
 				{
 					ogs_error("[%s] UPP-CM payload can not be forwarded to LMF [%s] because it is not available anymore.", ctx->supi, ctx->lmf_id);
 
-					/* We remove the target subscription and the LCS-UP context */
-					if(sptr)
-					{
-						amf_remove_n1n2_subscription(sptr);
-					}
+					/* We remove the target LCS-UP context */
 					amf_remove_lcs_up_context(ctx);
 					err_cause = OGS_5GMM_CAUSE_PAYLOAD_WAS_NOT_FORWARDED;
 					goto err;
@@ -1447,7 +1434,7 @@ upcfg:
 				memcpy(pkbuf->data, ul_nas_transport->payload_container.buffer, ul_nas_transport->payload_container.length);
 
 				/* Forward included UPP-CM message to target LMF via notification */
-				if(!amf_sbi_send_n1_message_notification(amf_ue, subscription.client[0], pkbuf, (const char*)subscription.uri_n1, subscription.id, OpenAPI_n1_message_class_UPP_CM, 0))
+				if(!amf_sbi_send_n1_message_notification(amf_ue, subscription.client[0], pkbuf, (const char*)subscription.uri_n1, OpenAPI_n1_message_class_UPP_CM, 0))
 				{
 					ogs_error("[%s] UPP-CM message could not be forwarded to target LMF.", amf_ue->supi);
 					err_cause = OGS_5GMM_CAUSE_PAYLOAD_WAS_NOT_FORWARDED;
@@ -1504,31 +1491,21 @@ upcfg:
             ogs_free(nf_id);
 			nf_id = 0;
 
-			/* Looking for corresponding N1 subscription */
-			memset(&subscription, 0, sizeof(subscription));
-			sptr = amf_find_n1n2_subscription_by_type(amf_ue->supi, true, location_request->lmf_id);
-            if(!sptr)
+			/*
+             * TS 29.518, 6.1.5.4.2:
+             *
+             * The callback URI for N1 message notification may also be obtained from the NRF, if the
+             * NF Service Consumer has registered it in the NF Profile with the NRF.
+             */
+            memset(&subscription, 0, sizeof(subscription));
+            amf_sbi_get_subscription_from_nrf_by_nfid(location_request->lmf_id, OpenAPI_notification_type_N1_MESSAGES, (void*) OpenAPI_n1_message_class_LPP, &subscription);
+            if(!subscription.uri_n1)
             {
-				/*
-                 * TS 29.518, 6.1.5.4.2:
-                 *
-                 * The callback URI for N1 message notification may also be obtained from the NRF, if the
-                 * NF Service Consumer has registered it in the NF Profile with the NRF.
-                 */
-                amf_sbi_get_subscription_from_nrf_by_nfid(location_request->lmf_id, OpenAPI_notification_type_N1_MESSAGES, (void*) OpenAPI_n1_message_class_LPP, &subscription);
-                if(!subscription.uri_n1)
-                {
-                    ogs_error("[%s] No subscription found from LMF [%s] for class %s.",
-                            amf_ue->supi, location_request->lmf_id, OpenAPI_n1_message_class_ToString(OpenAPI_n1_message_class_LPP));
-                    err_cause = OGS_5GMM_CAUSE_PAYLOAD_WAS_NOT_FORWARDED;
-                    goto err;
-                }
+                ogs_error("[%s] No subscription found from LMF [%s] for class %s.",
+                       amf_ue->supi, location_request->lmf_id, OpenAPI_n1_message_class_ToString(OpenAPI_n1_message_class_LPP));
+                err_cause = OGS_5GMM_CAUSE_PAYLOAD_WAS_NOT_FORWARDED;
+                goto err;
             }
-			else
-			{
-				/* Copy subscription data if found in AMF context */
-                memcpy(&subscription, sptr, sizeof(subscription));
-			}
 
             if(!subscription.client[0])
             {
@@ -1545,11 +1522,8 @@ upcfg:
             {
                 ogs_error("[%s] LPP payload can not be forwarded to LMF [%s] because it is not available anymore.", location_request->supi, location_request->lmf_id);
 
-                /* We remove the target subscription and the LR context */
-				if(sptr)
-				{
-                	amf_remove_n1n2_subscription(sptr);
-				}
+                //TODO: If positioning was triggered by a MO-LR, we have to send an SS error message back to it.
+                /* Remove LR context */
                 amf_remove_location_request(location_request);
                 err_cause = OGS_5GMM_CAUSE_PAYLOAD_WAS_NOT_FORWARDED;
                 goto err;
@@ -1567,7 +1541,7 @@ upcfg:
             memcpy(pkbuf->data, ul_nas_transport->payload_container.buffer, ul_nas_transport->payload_container.length);
 
             /* Forward included LPP message to target LMF via notification */
-            if(!amf_sbi_send_n1_message_notification(amf_ue, subscription.client[0], pkbuf, (const char*)subscription.uri_n1, subscription.id, OpenAPI_n1_message_class_LPP, location_request->id))
+            if(!amf_sbi_send_n1_message_notification(amf_ue, subscription.client[0], pkbuf, (const char*)subscription.uri_n1, OpenAPI_n1_message_class_LPP, location_request->id))
             {
                ogs_error("[%s] LPP message could not be forwarded to target LMF.", amf_ue->supi);
                err_cause = OGS_5GMM_CAUSE_PAYLOAD_WAS_NOT_FORWARDED;

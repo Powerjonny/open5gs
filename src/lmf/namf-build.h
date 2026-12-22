@@ -28,10 +28,6 @@
 extern "C" {
 #endif
 
-ogs_sbi_request_t *lmf_namf_build_n1n2_message_subscribe(
-        lmf_sbi_params_t *params, void *data);
-ogs_sbi_request_t *lmf_namf_build_n1n2_message_unsubscribe(
-        lmf_sbi_params_t *params, void *data);
 ogs_sbi_request_t *lmf_namf_build_n1_message_transfer(
 		lmf_sbi_params_t *params, void *data);
 ogs_sbi_request_t *lmf_namf_build_lcsup_notification(

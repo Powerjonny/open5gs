@@ -42,8 +42,6 @@ void upp_state_disconnected(ogs_fsm_t *s, lmf_event_t *e)
 	int rv;
 	ogs_pkbuf_t *pkbuf = NULL;
     lmf_lcs_up_context_t *context = NULL;
-    lmf_subscribe_params_t params;
-	lmf_sbi_params_t sbi_params;
 
 	lmf_lcs_up_server_t *lcsup_server = NULL;
 
@@ -75,29 +73,7 @@ start:
         break;
 
     case OGS_FSM_ENTRY_SIG:
-sub:
-        /*
-		 * If there is no N1 subscription for the target UE,
-		 * we subscribe to AMF to get notifications of received UPP messages
-		 */
-		ogs_assert(context->supi);
-		if(context->subscription == NULL &&
-		   (context->subscription = lmf_find_subscription(context->supi, NULL, true)) == NULL)
-		{
-        	memset(&params, 0, sizeof(params));
-        	params.n1 = OpenAPI_n1_message_class_UPP_CM;
-
-			memset(&sbi_params, 0, sizeof(sbi_params));
-			sbi_params.type = LMF_SBI_PARAMS_TYPE_LCS_UP_CONTEXT;
-			sbi_params.lcs_up_context = context;
-
-        	rv = lmf_amf_sbi_discover_and_send(OGS_SBI_SERVICE_TYPE_NAMF_COMM, NULL,(ogs_sbi_request_t *(*)(lmf_sbi_params_t *, void *))lmf_namf_build_n1n2_message_subscribe,
-                &sbi_params, &params);
-
-	        if(rv != OGS_OK)
-    	    {
-        	    ogs_error("[%s] Subscription for N1 messages (UPP-CM) failed.", context->supi);
-
+#if 0
 				/*
 				 * TS 24.572, 6.2.2.1.4:
 				 *
@@ -119,24 +95,7 @@ sub:
 
 				/* Terminate this state machine to remove the LCS-UP context */
 				context->terminate = true;
-        	}
-#if 0
-			else
-			{
-	        	ogs_info("[%s] Subscription for N1 messages (UPP) was sent to AMF (xact ID=%d)", context->supi, context->xact->id);
-			}
 #endif
-			break;
-		}
-
-		else if(context->subscription->sid == NULL)
-		{
-			/*
-			 * N1 subscription was sent but no response has been currently received.
-			 * Therefore, we have to wait. ;-)
-			 */
-			break;
-		}
 
 		/*
 		 * TS 24.572, 6.2.2.2.3:
@@ -161,16 +120,9 @@ sub:
 			break;
 		}
 
-		/* Otherwise, we go to the CONNECTION_ESTABLISHMENT event below */
+		break;
 
 	case LMF_EVENT_UPP_CONNECTION_ESTABLISHMENT:
-		if(context->subscription == NULL &&
-           (context->subscription = lmf_find_subscription(context->supi, NULL, true)) == NULL)
-		{
-			ogs_warn("[%s] Missing subscription for UPP-CM messages. Stepping back.", context->supi);
-			goto sub;
-		}
-
 		/*
 		 * UPP connection establishment procedure (TS 24.572, 6.2.1.1.2):
 		 *

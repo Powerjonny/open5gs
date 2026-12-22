@@ -112,6 +112,8 @@ int lmf_nlmf_handle_determine_location(
             location_request->supi,
             location_request->amf_id ? location_request->amf_id : "N/A");
 
+goto err; //dummy until we refactor this handler function :-)
+
     /* Store the input message in location_request for later cleanup */
     /* We need to keep it because it contains allocated OpenAPI objects (InputData) */
     location_request->input_message = ogs_calloc(1, sizeof(ogs_sbi_message_t));

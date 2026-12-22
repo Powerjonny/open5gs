@@ -201,8 +201,6 @@ void lpp_state_idle(ogs_fsm_t *s, lmf_event_t *e)
 	int rv;
 	bool is_cp = false, is_ack = false; //@is_ack: true, if the LPP response message is just an acknowledgement...
 	lmf_location_request_t *location_request = NULL;
-	lmf_subscribe_params_t params;
-	lmf_sbi_params_t sbi_params;
 
 	ogs_lpp_message_t message;
 
@@ -224,49 +222,8 @@ start:
 				e->message = 0;
             }
 
-			/*
-	         * If there is no N1 subscription for the target UE,
-    	     * we subscribe to AMF to get notifications of received LPP messages
-        	 */
 	        ogs_assert(location_request->supi);
-	        if(location_request->lpp.subscription == NULL &&
-    	       (location_request->lpp.subscription = lmf_find_subscription(location_request->supi, NULL, true)) == NULL)
-        	{
-            	memset(&params, 0, sizeof(params));
-            	params.n1 = OpenAPI_n1_message_class_LPP;
-
-	            memset(&sbi_params, 0, sizeof(sbi_params));
-    	        sbi_params.type = LMF_SBI_PARAMS_TYPE_LOCATION_REQUEST;
-        	    sbi_params.location_request = location_request;
-
-            	rv = lmf_amf_sbi_discover_and_send(OGS_SBI_SERVICE_TYPE_NAMF_COMM, NULL,(ogs_sbi_request_t *(*)(lmf_sbi_params_t *, void *))lmf_namf_build_n1n2_message_subscribe,
-	                	&sbi_params, &params);
-
-	            if(rv != OGS_OK)
-    	        {
-        	        ogs_error("[%s] Subscription for N1 messages (LPP) failed.", location_request->supi);
-
-	                /* Terminate this state machine to remove the LCS-UP context */
-    	            location_request->lpp.terminate = true;
-        	    }
-
-				/* Store transaction ID for response */
-                location_request->lpp.xact_id = location_request->xact->id;
-
-	            break;
-    	    }
-
-        	else if(location_request->lpp.subscription->sid == NULL)
-        	{
-            	/*
-         	     * N1 subscription was sent but no response has been currently received.
-            	 * Therefore, we have to wait. ;-)
-           		 */
-	            break;
-    	    }
-
-			/* If we have already a N1 subscription, we can directly process LR's LPP message! */
-			else if(location_request->lpp.message)
+			if(location_request->lpp.message)
 			{
 				e->h.id = LMF_EVENT_LPP_MESSAGE_CP;
 				e->message = location_request->lpp.message;
