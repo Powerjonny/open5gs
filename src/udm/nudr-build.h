@@ -28,6 +28,8 @@ extern "C" {
 
 ogs_sbi_request_t *udm_nudr_dr_build_authentication_subscription(
         udm_ue_t *udm_ue, void *data);
+ogs_sbi_request_t* udm_nudr_dr_build_query_subscription(
+        udm_ue_t *udm_ue, void *data);
 ogs_sbi_request_t *udm_nudr_dr_build_query_subscription_provisioned(
         udm_ue_t *udm_ue, void *data);
 ogs_sbi_request_t *udm_nudr_dr_build_update_authentication_status(

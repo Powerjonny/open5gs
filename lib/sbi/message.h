@@ -90,6 +90,7 @@ extern "C" {
 #define OGS_SBI_RESOURCE_NAME_EAP_SESSION           "eap-session"
 
 #define OGS_SBI_RESOURCE_NAME_AM_DATA               "am-data"
+#define OGS_SBI_RESOURCE_NAME_LCS_MO_DATA           "lcs-mo-data"
 #define OGS_SBI_RESOURCE_NAME_SM_DATA               "sm-data"
 #define OGS_SBI_RESOURCE_NAME_SMF_SELECT_DATA       "smf-select-data"
 #define OGS_SBI_RESOURCE_NAME_UE_CONTEXT_IN_SMF_DATA "ue-context-in-smf-data"
@@ -574,6 +575,7 @@ typedef struct ogs_sbi_message_s {
     OpenAPI_access_and_mobility_subscription_data_t
         *AccessAndMobilitySubscriptionData;
     OpenAPI_smf_selection_subscription_data_t *SmfSelectionSubscriptionData;
+    OpenAPI_lcs_mo_data_t *LcsMoData;
     OpenAPI_ue_context_in_smf_data_t *UeContextInSmfData;
     OpenAPI_sm_context_create_data_t *SmContextCreateData;
     OpenAPI_sm_context_created_data_t *SmContextCreatedData;

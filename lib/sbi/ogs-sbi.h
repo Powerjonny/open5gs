@@ -49,6 +49,7 @@
 #include "model/smf_registration.h"
 #include "model/access_and_mobility_subscription_data.h"
 #include "model/smf_selection_subscription_data.h"
+#include "model/lcs_mo_data.h"
 #include "model/ue_context_in_smf_data.h"
 #include "model/sm_context_create_data.h"
 #include "model/sm_context_created_data.h"

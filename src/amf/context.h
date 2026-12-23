@@ -477,11 +477,18 @@ struct amf_ue_s {
         bool lte_positioning_protocol_capability;
         bool ho_attach;
         bool s1_mode;
-	bool lcs_upp;
-	bool lcs_notify;
-	bool mlcs_up;
+        bool lcs_upp;
+        bool lcs_notify;
+        bool mlcs_up;
         bool ef5l; // ExtendedFacility IE for LCS
     } gmm_capability;
+
+    /* LCS MO-LR data (from UDM/UDR) */
+    struct {
+        bool basic_self_location;
+        bool autonomous_self_location;
+        bool transfer_to_third_party;
+    } lcs_mo_data;
 
 #define SECURITY_CONTEXT_IS_VALID(__aMF) \
     ((__aMF) && \

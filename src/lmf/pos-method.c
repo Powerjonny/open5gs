@@ -39,6 +39,7 @@ static lmf_pos_method_desc_t pos_method_table[POS_METHOD_MAX][POS_MODE_MAX] = {
 
     /* Combination of multiple approaches */
     [POS_METHOD_FUSION][POS_MODE_UE_ASSISTED] = {},
+    [POS_METHOD_FUSION][POS_MODE_FUSION] = {},
 };
 
 const char*
@@ -87,7 +88,7 @@ lmf_get_positioning_mode_name(lmf_pos_mode_t mode)
 
 
 lmf_pos_method_desc_t*
-lmf_get_positioning_method_from_table(lmf_pos_method_t method, lmf_pos_mode_t mode)
+lmf_get_positioning_methods_by_id(lmf_pos_method_t method, lmf_pos_mode_t mode)
 {
     /* Return if passed parameter are invalid */
     if(method < 0 || method >= POS_METHOD_MAX ||

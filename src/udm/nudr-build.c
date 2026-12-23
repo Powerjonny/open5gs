@@ -197,6 +197,34 @@ ogs_sbi_request_t *udm_nudr_dr_build_patch_amf_context(
     return request;
 }
 
+ogs_sbi_request_t* udm_nudr_dr_build_query_subscription(
+        udm_ue_t *udm_ue, void *data)
+{
+    ogs_sbi_message_t *recvmsg = NULL;
+    ogs_sbi_message_t sendmsg;
+    ogs_sbi_request_t *request = NULL;
+
+    ogs_assert(udm_ue);
+    recvmsg = data;
+    ogs_assert(recvmsg);
+    ogs_assert(recvmsg->h.resource.component[1]);
+
+    memset(&sendmsg, 0, sizeof(sendmsg));
+    sendmsg.h.method = (char *)OGS_SBI_HTTP_METHOD_GET;
+    sendmsg.h.service.name = (char *)OGS_SBI_SERVICE_NAME_NUDR_DR;
+    sendmsg.h.api.version = (char *)OGS_SBI_API_V2;
+    sendmsg.h.resource.component[0] =
+        (char *)OGS_SBI_RESOURCE_NAME_SUBSCRIPTION_DATA;
+    sendmsg.h.resource.component[1] = udm_ue->supi;
+
+    sendmsg.h.resource.component[2] = recvmsg->h.resource.component[1];
+
+    request = ogs_sbi_build_request(&sendmsg);
+    ogs_assert(request);
+
+    return request;
+}
+
 ogs_sbi_request_t *udm_nudr_dr_build_query_subscription_provisioned(
         udm_ue_t *udm_ue, void *data)
 {

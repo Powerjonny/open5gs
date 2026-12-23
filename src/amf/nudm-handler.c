@@ -26,6 +26,7 @@ int amf_nudm_sdm_handle_provisioned(
         amf_ue_t *amf_ue, int state, ogs_sbi_message_t *recvmsg)
 {
     int i, r;
+    OpenAPI_lnode_t *node = NULL;
 
     ogs_assert(amf_ue);
     ogs_assert(recvmsg);
@@ -161,6 +162,36 @@ int amf_nudm_sdm_handle_provisioned(
             return OGS_ERROR;
         }
 
+        r = amf_ue_sbi_discover_and_send(
+                OGS_SBI_SERVICE_TYPE_NUDM_SDM, NULL,
+                amf_nudm_sdm_build_get,
+                amf_ue, state, (char *)OGS_SBI_RESOURCE_NAME_LCS_MO_DATA);
+        ogs_expect(r == OGS_OK);
+        ogs_assert(r != OGS_ERROR);
+        break;
+
+    CASE(OGS_SBI_RESOURCE_NAME_LCS_MO_DATA)
+        if (recvmsg->LcsMoData) {
+            OpenAPI_list_for_each(recvmsg->LcsMoData->allowed_service_classes, node) {
+                switch((OpenAPI_lcs_mo_service_class_e) node->data)
+                {
+                    case OpenAPI_lcs_mo_service_class_BASIC_SELF_LOCATION:
+                        amf_ue->lcs_mo_data.basic_self_location = true;
+                        break;
+
+                    case OpenAPI_lcs_mo_service_class_AUTONOMOUS_SELF_LOCATION:
+                        amf_ue->lcs_mo_data.autonomous_self_location = true;
+                        break;
+
+                    case OpenAPI_lcs_mo_service_class_TRANSFER_TO_THIRD_PARTY:
+                        amf_ue->lcs_mo_data.transfer_to_third_party = true;
+                        break;
+
+                    default:
+                        break;
+                }
+            }
+        }
         r = amf_ue_sbi_discover_and_send(
                 OGS_SBI_SERVICE_TYPE_NUDM_SDM, NULL,
                 amf_nudm_sdm_build_get,

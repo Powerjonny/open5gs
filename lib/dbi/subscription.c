@@ -404,6 +404,10 @@ int ogs_dbi_subscription_data(char *supi,
             BSON_ITER_HOLDS_INT32(&iter)) {
             subscription_data->operator_determined_barring =
                 bson_iter_int32(&iter);
+        } else if (!strcmp(key, OGS_LCS_MO_SERVICE_CLASS_STRING) &&
+            BSON_ITER_HOLDS_INT32(&iter)) {
+            subscription_data->lcs_mo_service_class =
+                bson_iter_int32(&iter);
         } else if (!strcmp(key, OGS_NETWORK_ACCESS_MODE_STRING) &&
             BSON_ITER_HOLDS_INT32(&iter)) {
             subscription_data->network_access_mode =

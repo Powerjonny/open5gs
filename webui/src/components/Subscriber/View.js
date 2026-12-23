@@ -177,6 +177,7 @@ const View = ({ visible, disableOnClickOutside, subscriber, onEdit, onDelete, on
   const ambr = ((subscriber || {}).ambr || {});
   const subscriber_status = (subscriber || {}).subscriber_status;
   const operator_determined_barring = (subscriber || {}).operator_determined_barring;
+  const lcs_mo_service_class = (subscriber || {}).lcs_mo_service_class;
   const slice_list = ((subscriber || {}).slice || []);
 
   return (
@@ -275,6 +276,10 @@ const View = ({ visible, disableOnClickOutside, subscriber, onEdit, onDelete, on
                       <div className="data">
                         {operator_determined_barring}
                         <span style={{color:oc.gray[5]}}><KeyboardControlIcon/>Operator Determined Barring (TS 29.272 7.3.30)</span>
+                      </div>
+                      <div className="data">
+                        {lcs_mo_service_class}
+                        <span style={{color:oc.gray[5]}}><KeyboardControlIcon/>LCS MO-LR Service classes (TS 29.503, 6.1.6.3.11)</span>
                       </div>
                     </div>
                   </div>

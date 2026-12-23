@@ -212,6 +212,16 @@ void udm_ue_state_operational(ogs_fsm_t *s, udm_event_t *e)
                     ogs_assert(r != OGS_ERROR);
                     break;
 
+                /* For this, we use SBI API version v2 */
+                CASE(OGS_SBI_RESOURCE_NAME_LCS_MO_DATA)
+                    r = udm_ue_sbi_discover_and_send(
+                            OGS_SBI_SERVICE_TYPE_NUDR_DR, NULL,
+                            udm_nudr_dr_build_query_subscription,
+                            udm_ue, stream, UDM_SBI_NO_STATE, message);
+                    ogs_expect(r == OGS_OK);
+                    ogs_assert(r != OGS_ERROR);
+                    break;
+
                 CASE(OGS_SBI_RESOURCE_NAME_NSSAI)
                     r = udm_ue_sbi_discover_and_send(
                             OGS_SBI_SERVICE_TYPE_NUDR_DR, NULL,
@@ -312,6 +322,10 @@ void udm_ue_state_operational(ogs_fsm_t *s, udm_event_t *e)
             SWITCH(message->h.resource.component[0])
             CASE(OGS_SBI_RESOURCE_NAME_SUBSCRIPTION_DATA)
                 SWITCH(message->h.resource.component[2])
+                CASE(OGS_SBI_RESOURCE_NAME_LCS_MO_DATA)
+                    udm_nudr_dr_handle_subscription(udm_ue, stream, e->h.sbi.state, message);
+                    break;
+
                 CASE(OGS_SBI_RESOURCE_NAME_AUTHENTICATION_DATA)
                     if (udm_nudr_dr_handle_subscription_authentication(
                             udm_ue, stream, message) == false) {

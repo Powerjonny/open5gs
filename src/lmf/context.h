@@ -216,6 +216,8 @@ typedef struct lmf_location_request_s {
 		lmf_lcs_up_context_t *ctx; 		  /* LCS-UP context (reference to @context.lcs_up_context_list) */
 	} upp;
 
+    OpenAPI_geographic_area_t *location;  /* If initialized, it contains the calculated position of the UE */
+
     /* Callback */
     ogs_sbi_client_t *client;            /* Client for callback */
 
@@ -287,7 +289,7 @@ int lmf_context_nf_info(void);
 lmf_location_request_t* lmf_location_request_add(void);
 void lmf_location_request_remove(lmf_location_request_t *location_request);
 void lmf_location_request_remove_all(void);
-void lmf_location_request_cancel(lmf_location_request_t *location_request, const char *message, int result_code);
+void lmf_location_request_cancel(lmf_location_request_t *location_request, const char *message, int result_code, const char *cause);
 
 lmf_location_request_t *lmf_location_request_find_by_id(ogs_pool_id_t id);
 lmf_location_request_t *lmf_location_request_try_find_by_id(ogs_pool_id_t id);

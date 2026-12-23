@@ -122,6 +122,8 @@ void ogs_sbi_message_free(ogs_sbi_message_t *message)
     if (message->AccessAndMobilitySubscriptionData)
         OpenAPI_access_and_mobility_subscription_data_free(
                 message->AccessAndMobilitySubscriptionData);
+    if (message->LcsMoData)
+        OpenAPI_lcs_mo_data_free(message->LcsMoData);
     if (message->SmfSelectionSubscriptionData)
         OpenAPI_smf_selection_subscription_data_free(
                 message->SmfSelectionSubscriptionData);
@@ -1541,6 +1543,10 @@ static char *build_json(ogs_sbi_message_t *message)
         item = OpenAPI_access_and_mobility_subscription_data_convertToJSON(
                 message->AccessAndMobilitySubscriptionData);
         ogs_assert(item);
+    } else if (message->LcsMoData) {
+        item = OpenAPI_lcs_mo_data_convertToJSON(
+                message->LcsMoData);
+        ogs_assert(item);
     } else if (message->SmfSelectionSubscriptionData) {
         item = OpenAPI_smf_selection_subscription_data_convertToJSON(
                 message->SmfSelectionSubscriptionData);
@@ -2110,6 +2116,21 @@ static int parse_json(ogs_sbi_message_t *message,
                 }
                 break;
 
+            CASE(OGS_SBI_RESOURCE_NAME_LCS_MO_DATA)
+                if (message->res_status < 300) {
+                    message->LcsMoData =
+                        OpenAPI_lcs_mo_data_parseFromJSON(
+                                item);
+                    if (!message->LcsMoData) {
+                        rv = OGS_ERROR;
+                        ogs_error("JSON parse error");
+                    }
+                } else {
+                    ogs_error("HTTP ERROR Status : %d", message->res_status);
+                }
+                break;
+
+
             CASE(OGS_SBI_RESOURCE_NAME_SMF_SELECT_DATA)
                 if (message->res_status < 300) {
                     message->SmfSelectionSubscriptionData =
@@ -2190,6 +2211,19 @@ static int parse_json(ogs_sbi_message_t *message,
             SWITCH(message->h.resource.component[0])
             CASE(OGS_SBI_RESOURCE_NAME_SUBSCRIPTION_DATA)
                 SWITCH(message->h.resource.component[2])
+                CASE(OGS_SBI_RESOURCE_NAME_LCS_MO_DATA)
+                    if (message->res_status < 300) {
+                        message->LcsMoData =
+                            OpenAPI_lcs_mo_data_parseFromJSON(item);
+                        if (!message->LcsMoData) {
+                            rv = OGS_ERROR;
+                            ogs_error("JSON parse error");
+                        }
+                    } else {
+                        ogs_error("HTTP ERROR Status : %d", message->res_status);
+                    }
+                    break;
+
                 CASE(OGS_SBI_RESOURCE_NAME_AUTHENTICATION_DATA)
                     SWITCH(message->h.resource.component[3])
                     CASE(OGS_SBI_RESOURCE_NAME_AUTHENTICATION_SUBSCRIPTION)

@@ -102,8 +102,9 @@ int lmf_nlmf_handle_determine_location(
 		location_request->lcs_service_type = input_data->ue_location_service_ind;
     }
 
-    /* Get supported GAD shapes and/or LCS QoS - if present*/
-    if(input_data->supported_gad_shapes)
+    /* Get supported GAD shapes and/or LCS QoS - if present */
+    if(input_data->supported_gad_shapes
+       && input_data->supported_gad_shapes->count)
     {
         location_request->gad_shapes = input_data->supported_gad_shapes;
         input_data->supported_gad_shapes = 0; // to prevent freeing

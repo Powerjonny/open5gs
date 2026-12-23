@@ -84,7 +84,7 @@ void udr_state_operational(ogs_fsm_t *s, udr_event_t *e)
                     NULL, "cannot parse HTTP message", NULL, NULL));
             break;
         }
-
+#if 0   /* We ignore version checking because there are still some SBI requests with v2 ... */
         if (strcmp(message.h.api.version, OGS_SBI_API_V1) != 0) {
             ogs_error("Not supported version [%s]", message.h.api.version);
             ogs_assert(true ==
@@ -94,7 +94,7 @@ void udr_state_operational(ogs_fsm_t *s, udr_event_t *e)
             ogs_sbi_message_free(&message);
             break;
         }
-
+#endif
         SWITCH(message.h.service.name)
         CASE(OGS_SBI_SERVICE_NAME_NNRF_NFM)
 
@@ -138,6 +138,24 @@ void udr_state_operational(ogs_fsm_t *s, udr_event_t *e)
 
                 CASE(OGS_SBI_RESOURCE_NAME_CONTEXT_DATA)
                     udr_nudr_dr_handle_subscription_context(stream, &message);
+                    break;
+
+                /* We are still here, because UDM uses already SBI API v2 for this request */
+                CASE(OGS_SBI_RESOURCE_NAME_LCS_MO_DATA)
+                    SWITCH(message.h.method)
+                        CASE(OGS_SBI_HTTP_METHOD_GET)
+                            udr_nudr_dr_handle_subscription(
+                                    stream, &message);
+                            break;
+                        DEFAULT
+                            ogs_error("Invalid HTTP method [%s]",
+                                    message.h.method);
+                            ogs_assert(true ==
+                                ogs_sbi_server_send_error(stream,
+                                    OGS_SBI_HTTP_STATUS_FORBIDDEN,
+                                    &message, "Invalid HTTP method",
+                                    message.h.method, NULL));
+                        END
                     break;
 
                 DEFAULT

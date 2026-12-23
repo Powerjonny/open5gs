@@ -144,6 +144,22 @@ const schema = {
       ],
       "default": 0,
     },
+    "lcs_mo_service_class": {
+      "type": "number",
+      "title": "LCS MO-LR Service Classes (TS 29.503, 6.1.6.3.11)",
+      "enum": [ 0, 1, 2, 3, 4, 5, 6, 7 ],
+      "enumNames": [
+        "(0) LCS MO-LR services are not allowed",
+        "(1) Requesting own location (BASIC_SELF)",
+        "(2) Requesting assistance data (AUTONOMOUS_SELF)",
+        "(3) Requesting transfer of own location to LCS Client (TRANSFER)",
+        "(4) BASIC_SELF, AUTONOMOUS_SELF",
+        "(5) BASIC_SELF, TRANSFER",
+        "(6) AUTONOMOUS_SELF, TRANSFER",
+        "(7) All LCS MO-LR services are allowed"
+      ],
+      "default": 0,
+    },
     "slice": {
       "type": "array",
       "title": "Slice Configurations",
@@ -535,6 +551,9 @@ const uiSchema = {
     classNames: "col-xs-7",
   },
   "operator_determined_barring" : {
+    classNames: "col-xs-7",
+  },
+  "lcs_mo_service_class" : {
     classNames: "col-xs-7",
   },
   "slice": {

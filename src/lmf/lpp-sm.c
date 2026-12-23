@@ -243,6 +243,10 @@ start:
                 {
                     case LPP_LPP_MessageBody__c1_PR_provideCapabilities:
                         rv = lmf_handle_provide_capabilities_message(lpp_molr + i, location_request);
+                        if(rv != OGS_OK)
+                        {
+                            ogs_warn("[%s] ProvideCapabilities message of MO-LR could not be handled.", location_request->supi);
+                        }
                         break;
 
                     case LPP_LPP_MessageBody__c1_PR_provideLocationInformation:
@@ -252,7 +256,12 @@ start:
                         ogs_warn("[%s] LPP message type (%d) is not handled.", location_request->supi, lpp_molr[i].lpp_MessageBody->choice.c1->present);
                         continue;
                 }
+
+                /* Free decoded LPP message */
+                ogs_lpp_free(lpp_molr + i);
             }
+
+            /* TODO: Try to determine a suitable positioning algorithm */
 
             break;
 

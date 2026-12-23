@@ -568,12 +568,11 @@ void lmf_state_operational(ogs_fsm_t *s, lmf_event_t *e)
 					ogs_assert(true == ogs_sbi_server_send_error(stream, OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR, NULL, "UPP-CM handling failed", NULL, NULL));
 				}
 
-                /* Remove LCS-UP context if no SBI transaction is ongoing anymore */
-                if(!lcs_up_context->xact)
-                {
-                    ogs_info("[%s] Remove LCS-UP context with ID=%d.", lcs_up_context->supi, lcs_up_context->id);
-				    lmf_remove_lcs_up_context(lcs_up_context);
-                }
+                //TODO: Check, if there is a location_request with @user_plane set to true. If so, continue on control plane...
+
+                /* Remove LCS-UP context */
+                ogs_info("[%s] Remove LCS-UP context with ID=%d.", lcs_up_context->supi, lcs_up_context->id);
+    		    lmf_remove_lcs_up_context(lcs_up_context);
 			}
 		}
         break;
@@ -591,30 +590,19 @@ void lmf_state_operational(ogs_fsm_t *s, lmf_event_t *e)
 			/* Forward event to LPP's state machine */
 			ogs_fsm_dispatch(&location_request->lpp.sm, e);
 
-			/* Check, if state machine shall terminate */
-			if(location_request->lpp.terminate)
-			{
-				ogs_warn("[%s] LPP state machine terminates.", location_request->supi);
-				ogs_fsm_fini(&location_request->lpp.sm, e);
+            /* Send DetermineLocation response to AMF, if we got a location estimate */
+            if(location_request->location)
+            {
+                //TODO: Send response to AMF and remove this LR
+            }
 
-                //TODO: Check, if a position was successfully calculated. If not, return error as follows...
-
-				/* If stream ID is still set, we return an error cause */
-				if(location_request->stream_id && (stream = ogs_sbi_stream_find_by_id(location_request->stream_id)) != NULL)
-				{
-					ogs_assert(true == ogs_sbi_server_send_error(stream, OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR,
-                    	NULL, "Location determination failed", NULL, NULL));
-				}
-
-				/* Remove LR context if no SBI transaction is ongoing */
-                if(!location_request->xact)
-                {
-                    ogs_info("[%s] Remove location request with ID=%d.", location_request->supi, location_request->id);
-				    lmf_location_request_remove(location_request);
-                }
-			}
+		    /* Check, if state machine shall terminate */
+		    else if(location_request->lpp.terminate)
+		    {
+		    	ogs_warn("[%s] LPP state machine terminated. Cancel location request (LCS ID=%d).", location_request->supi, location_request->correlation_id);
+                lmf_location_request_cancel(location_request, "Determine location failed", OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR, "POSITIONING_FAILED");
+            }
 		}
-
 		break;
 
      default:

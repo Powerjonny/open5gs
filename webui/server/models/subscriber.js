@@ -105,8 +105,11 @@ const Subscriber = new Schema({
   subscribed_rau_tau_timer: {
     $type: Number,
     default: 12 // minites
+  },
+  lcs_mo_service_class: {
+    $type: Number,
+    default: 0 // LCS MO-LR is not allowed
   }
-
 }, { typeKey: '$type' });
 
 module.exports = mongoose.model('Subscriber', Subscriber);

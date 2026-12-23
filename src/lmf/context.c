@@ -446,7 +446,7 @@ void lmf_location_request_remove_all(void)
         lmf_location_request_remove(location_request);
 }
 
-void lmf_location_request_cancel(lmf_location_request_t *location_request, const char *message, int result_code)
+void lmf_location_request_cancel(lmf_location_request_t *location_request, const char *message, int result_code, const char *cause)
 {
 	const char *ptr;
 	ogs_sbi_stream_t *stream = NULL;
@@ -464,10 +464,7 @@ void lmf_location_request_cancel(lmf_location_request_t *location_request, const
 			ptr = message;
 		}
 
-        ogs_sbi_server_send_error(stream,
-                    result_code,
-                    NULL, ptr,
-                    ptr, NULL);
+        ogs_sbi_server_send_error(stream, result_code, NULL, ptr, ptr, cause);
     }
     else {
         ogs_error("[%s] Stream ID=%d not found for error response",
@@ -709,6 +706,8 @@ void lmf_remove_lcs_up_context(lmf_lcs_up_context_t *ctx)
 	{
 		ogs_free(ctx->message);
 	}
+
+    ctx->xact = NULL;
 
 	/* ogs_sbi_xact_remove_all will remove and free all xacts (including the one we stored in xact) */
     ogs_sbi_xact_remove_all(&ctx->sbi);

@@ -605,6 +605,14 @@ bool udm_nudr_dr_handle_subscription_context(
     return true;
 }
 
+bool udm_nudr_dr_handle_subscription(
+    udm_ue_t *udm_ue, ogs_sbi_stream_t *stream, int state,
+    ogs_sbi_message_t *recvmsg)
+{
+    //TODO: implementation open.
+    return true;
+}
+
 bool udm_nudr_dr_handle_subscription_provisioned(
     udm_ue_t *udm_ue, ogs_sbi_stream_t *stream, int state,
     ogs_sbi_message_t *recvmsg)

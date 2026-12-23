@@ -432,98 +432,109 @@ void udm_state_operational(ogs_fsm_t *s, udm_event_t *e)
         CASE(OGS_SBI_SERVICE_NAME_NUDR_DR)
             SWITCH(message.h.resource.component[0])
             CASE(OGS_SBI_RESOURCE_NAME_SUBSCRIPTION_DATA)
-                SWITCH(message.h.resource.component[3])
-                CASE(OGS_SBI_RESOURCE_NAME_SMF_REGISTRATIONS)
-                    sbi_xact_id = OGS_POINTER_TO_UINT(e->h.sbi.data);
-                    ogs_assert(sbi_xact_id >= OGS_MIN_POOL_ID &&
-                            sbi_xact_id <= OGS_MAX_POOL_ID);
+                SWITCH(message.h.resource.component[2])
 
-                    sbi_xact = ogs_sbi_xact_find_by_id(sbi_xact_id);
-                    if (!sbi_xact) {
-                        /* CLIENT_WAIT timer could remove SBI transaction
-                         * before receiving SBI message */
-                        ogs_error(
-                                "SBI transaction has already been removed [%d]",
-                                sbi_xact_id);
-                        break;
-                    }
-
-                    sess_id = sbi_xact->sbi_object_id;
-                    ogs_assert(sess_id >= OGS_MIN_POOL_ID &&
-                            sess_id <= OGS_MAX_POOL_ID);
-
-                    if (sbi_xact->assoc_stream_id >= OGS_MIN_POOL_ID &&
-                        sbi_xact->assoc_stream_id <= OGS_MAX_POOL_ID)
-                        e->h.sbi.data =
-                            OGS_UINT_TO_POINTER(sbi_xact->assoc_stream_id);
-
-                    ogs_sbi_xact_remove(sbi_xact);
-
-                    sess = udm_sess_find_by_id(sess_id);
-                    if (!sess) {
-                        ogs_error("SESS Context has already been removed");
-                        break;
-                    }
-
-                    udm_ue = udm_ue_find_by_id(sess->udm_ue_id);
-                    if (!udm_ue) {
-                        ogs_error("UE Context has already been removed");
-                        break;
-                    }
-
-                    e->sess_id = sess->id;
-                    e->h.sbi.message = &message;
-
-                    ogs_fsm_dispatch(&sess->sm, e);
-                    if (OGS_FSM_CHECK(&sess->sm, udm_sess_state_exception)) {
-                        ogs_error("[%s:%d] State machine exception",
-                                udm_ue->suci, sess->psi);
-                        udm_sess_remove(sess);
-                    }
-                    break;
+                /* Because we used SBI API v2, we have to check here... */
+                CASE(OGS_SBI_RESOURCE_NAME_LCS_MO_DATA)
+                    //TODO: check HTTP response code
+                    goto subscr;
 
                 DEFAULT
-                    sbi_xact_id = OGS_POINTER_TO_UINT(e->h.sbi.data);
-                    ogs_assert(sbi_xact_id >= OGS_MIN_POOL_ID &&
-                            sbi_xact_id <= OGS_MAX_POOL_ID);
+                    SWITCH(message.h.resource.component[3])
+                    CASE(OGS_SBI_RESOURCE_NAME_SMF_REGISTRATIONS)
+                        sbi_xact_id = OGS_POINTER_TO_UINT(e->h.sbi.data);
+                        ogs_assert(sbi_xact_id >= OGS_MIN_POOL_ID &&
+                                sbi_xact_id <= OGS_MAX_POOL_ID);
 
-                    sbi_xact = ogs_sbi_xact_find_by_id(sbi_xact_id);
-                    if (!sbi_xact) {
-                        /* CLIENT_WAIT timer could remove SBI transaction
-                         * before receiving SBI message */
-                        ogs_error(
-                                "SBI transaction has already been removed [%d]",
-                                sbi_xact_id);
+                        sbi_xact = ogs_sbi_xact_find_by_id(sbi_xact_id);
+                        if (!sbi_xact) {
+                            /* CLIENT_WAIT timer could remove SBI transaction
+                             * before receiving SBI message */
+                            ogs_error(
+                                    "SBI transaction has already been removed [%d]",
+                                    sbi_xact_id);
+                            break;
+                        }
+
+                        sess_id = sbi_xact->sbi_object_id;
+                        ogs_assert(sess_id >= OGS_MIN_POOL_ID &&
+                                sess_id <= OGS_MAX_POOL_ID);
+
+                        if (sbi_xact->assoc_stream_id >= OGS_MIN_POOL_ID &&
+                            sbi_xact->assoc_stream_id <= OGS_MAX_POOL_ID)
+                            e->h.sbi.data =
+                                OGS_UINT_TO_POINTER(sbi_xact->assoc_stream_id);
+
+                        ogs_sbi_xact_remove(sbi_xact);
+
+                        sess = udm_sess_find_by_id(sess_id);
+                        if (!sess) {
+                            ogs_error("SESS Context has already been removed");
+                            break;
+                        }
+
+                        udm_ue = udm_ue_find_by_id(sess->udm_ue_id);
+                        if (!udm_ue) {
+                            ogs_error("UE Context has already been removed");
+                            break;
+                        }
+
+                        e->sess_id = sess->id;
+                        e->h.sbi.message = &message;
+
+                        ogs_fsm_dispatch(&sess->sm, e);
+                        if (OGS_FSM_CHECK(&sess->sm, udm_sess_state_exception)) {
+                            ogs_error("[%s:%d] State machine exception",
+                                    udm_ue->suci, sess->psi);
+                            udm_sess_remove(sess);
+                        }
                         break;
-                    }
 
-                    udm_ue_id = sbi_xact->sbi_object_id;
-                    ogs_assert(udm_ue_id >= OGS_MIN_POOL_ID &&
-                            udm_ue_id <= OGS_MAX_POOL_ID);
+                    DEFAULT
+subscr:
+                        sbi_xact_id = OGS_POINTER_TO_UINT(e->h.sbi.data);
+                        ogs_assert(sbi_xact_id >= OGS_MIN_POOL_ID &&
+                                sbi_xact_id <= OGS_MAX_POOL_ID);
 
-                    if (sbi_xact->assoc_stream_id >= OGS_MIN_POOL_ID &&
-                        sbi_xact->assoc_stream_id <= OGS_MAX_POOL_ID)
-                        e->h.sbi.data =
-                            OGS_UINT_TO_POINTER(sbi_xact->assoc_stream_id);
+                        sbi_xact = ogs_sbi_xact_find_by_id(sbi_xact_id);
+                        if (!sbi_xact) {
+                            /* CLIENT_WAIT timer could remove SBI transaction
+                             * before receiving SBI message */
+                            ogs_error(
+                                    "SBI transaction has already been removed [%d]",
+                                    sbi_xact_id);
+                            break;
+                        }
 
-                    e->h.sbi.state = sbi_xact->state;
+                        udm_ue_id = sbi_xact->sbi_object_id;
+                        ogs_assert(udm_ue_id >= OGS_MIN_POOL_ID &&
+                                udm_ue_id <= OGS_MAX_POOL_ID);
 
-                    ogs_sbi_xact_remove(sbi_xact);
+                        if (sbi_xact->assoc_stream_id >= OGS_MIN_POOL_ID &&
+                            sbi_xact->assoc_stream_id <= OGS_MAX_POOL_ID)
+                            e->h.sbi.data =
+                                OGS_UINT_TO_POINTER(sbi_xact->assoc_stream_id);
 
-                    udm_ue = udm_ue_find_by_id(udm_ue_id);
-                    if (!udm_ue) {
-                        ogs_error("UE Context has already been removed");
-                        break;
-                    }
+                        e->h.sbi.state = sbi_xact->state;
 
-                    e->udm_ue_id = udm_ue->id;
-                    e->h.sbi.message = &message;
+                        ogs_sbi_xact_remove(sbi_xact);
 
-                    ogs_fsm_dispatch(&udm_ue->sm, e);
-                    if (OGS_FSM_CHECK(&udm_ue->sm, udm_ue_state_exception)) {
-                        ogs_warn("[%s] State machine exception", udm_ue->suci);
-                        udm_ue_remove(udm_ue);
-                    }
+                        udm_ue = udm_ue_find_by_id(udm_ue_id);
+                        if (!udm_ue) {
+                           ogs_error("UE Context has already been removed");
+                            break;
+                        }
+
+                        e->udm_ue_id = udm_ue->id;
+                        e->h.sbi.message = &message;
+
+                        ogs_fsm_dispatch(&udm_ue->sm, e);
+                        if (OGS_FSM_CHECK(&udm_ue->sm, udm_ue_state_exception)) {
+                            ogs_warn("[%s] State machine exception", udm_ue->suci);
+                            udm_ue_remove(udm_ue);
+                        }
+                    END
+                    break;
                 END
                 break;
 

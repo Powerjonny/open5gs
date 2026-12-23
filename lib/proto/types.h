@@ -165,6 +165,7 @@ extern "C" {
 #define OGS_ACCESS_RESTRICTION_DATA_STRING "access_restriction_data"
 #define OGS_SUBSCRIBER_STATUS_STRING "subscriber_status"
 #define OGS_OPERATOR_DETERMINED_BARRING_STRING "operator_determined_barring"
+#define OGS_LCS_MO_SERVICE_CLASS_STRING "lcs_mo_service_class"
 #define OGS_NETWORK_ACCESS_MODE_STRING "network_access_mode"
 #define OGS_SUBSCRIBED_RAU_TAU_TIMER_STRING "subscribed_rau_tau_timer"
 
@@ -874,6 +875,17 @@ typedef struct ogs_subscription_data_s {
     ogs_slice_data_t slice[OGS_MAX_NUM_OF_SLICE];
 
     char *imsi;
+
+    /* Allowed LCS MO-LR service classes (TS 29.503, 6.1.6.3.11) */
+#define OGS_OP_LCS_MO_SERVICE_CLASS_NOT_ALLOWED         (1<<0)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_BASIC_SELF          (1<<1)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_AUTONOMOUS          (1<<2)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_TRANSFER            (1<<3)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_BASIC_AUTONOMOUS    (1<<4)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_BASIC_TRANSFER      (1<<5)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_AUTONOMOUS_TRANSFER (1<<6)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_ALL_ALLOWED         (1<<7)
+    uint32_t lcs_mo_service_class;
 
 #define OGS_MAX_NUM_OF_MSISDN                                   2
     int num_of_msisdn;

@@ -419,6 +419,149 @@ bool udr_nudr_dr_handle_subscription_context(
     return false;
 }
 
+bool udr_nudr_dr_handle_subscription(
+        ogs_sbi_stream_t *stream, ogs_sbi_message_t *recvmsg)
+{
+    int rv, status = 0;
+    char *strerror = NULL;
+
+    bool processLcsMoData = false;
+
+    ogs_sbi_message_t sendmsg;
+    ogs_sbi_response_t *response = NULL;
+    ogs_subscription_data_t subscription_data;
+
+    OpenAPI_lcs_mo_data_t LcsMoData;
+
+    char *supi = NULL;
+
+    ogs_assert(stream);
+    ogs_assert(recvmsg);
+
+    memset(&LcsMoData, 0, sizeof(LcsMoData));
+    memset(&subscription_data, 0, sizeof(ogs_subscription_data_t));
+    memset(&sendmsg, 0, sizeof(sendmsg));
+
+    supi = recvmsg->h.resource.component[1];
+    if (!supi) {
+        strerror = ogs_msprintf("No SUPI");
+        status = OGS_SBI_HTTP_STATUS_BAD_REQUEST;
+        goto cleanup;
+    }
+
+    if (strncmp(supi,
+            OGS_ID_SUPI_TYPE_IMSI, strlen(OGS_ID_SUPI_TYPE_IMSI)) != 0) {
+        strerror = ogs_msprintf("[%s] Unknown SUPI Type", supi);
+        status = OGS_SBI_HTTP_STATUS_FORBIDDEN;
+        goto cleanup;
+    }
+
+    rv = ogs_dbi_subscription_data(supi, &subscription_data);
+    if (rv != OGS_OK) {
+        strerror = ogs_msprintf("[%s] Cannot find SUPI in DB", supi);
+        status = OGS_SBI_HTTP_STATUS_NOT_FOUND;
+        goto cleanup;
+    }
+
+    if(!recvmsg->h.resource.component[2])
+    {
+        strerror = ogs_msprintf("[%s] Target resource name is not set", supi);
+        status = OGS_SBI_HTTP_STATUS_BAD_REQUEST;
+        goto cleanup;
+    }
+
+    SWITCH(recvmsg->h.resource.component[2])
+        CASE(OGS_SBI_RESOURCE_NAME_LCS_MO_DATA)
+            processLcsMoData = true;
+            break;
+        DEFAULT
+            strerror = ogs_msprintf("Invalid resource name [%s]",
+                    recvmsg->h.resource.component[2]);
+            status = OGS_SBI_HTTP_STATUS_METHOD_NOT_ALLOWED;
+            goto cleanup;
+        END
+
+    if(processLcsMoData)
+    {
+        sendmsg.LcsMoData = &LcsMoData;
+        LcsMoData.allowed_service_classes = OpenAPI_list_create();
+        if(!LcsMoData.allowed_service_classes)
+        {
+            strerror = ogs_msprintf("LCS MO-LR service class list could not be allocated");
+            status = OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR;
+            goto cleanup;
+        }
+
+        switch(subscription_data.lcs_mo_service_class)
+        {
+            case OGS_OP_LCS_MO_SERVICE_CLASS_BASIC_SELF:
+                OpenAPI_list_add(LcsMoData.allowed_service_classes, (void *) OpenAPI_lcs_mo_service_class_BASIC_SELF_LOCATION);
+                break;
+
+            case OGS_OP_LCS_MO_SERVICE_CLASS_AUTONOMOUS:
+                OpenAPI_list_add(LcsMoData.allowed_service_classes, (void *) OpenAPI_lcs_mo_service_class_AUTONOMOUS_SELF_LOCATION);
+                break;
+
+            case OGS_OP_LCS_MO_SERVICE_CLASS_TRANSFER:
+                OpenAPI_list_add(LcsMoData.allowed_service_classes, (void *) OpenAPI_lcs_mo_service_class_TRANSFER_TO_THIRD_PARTY);
+                break;
+
+            case OGS_OP_LCS_MO_SERVICE_CLASS_BASIC_AUTONOMOUS:
+                OpenAPI_list_add(LcsMoData.allowed_service_classes, (void *) OpenAPI_lcs_mo_service_class_BASIC_SELF_LOCATION);
+                OpenAPI_list_add(LcsMoData.allowed_service_classes, (void *) OpenAPI_lcs_mo_service_class_AUTONOMOUS_SELF_LOCATION);
+                break;
+
+            case OGS_OP_LCS_MO_SERVICE_CLASS_BASIC_TRANSFER:
+                OpenAPI_list_add(LcsMoData.allowed_service_classes, (void *) OpenAPI_lcs_mo_service_class_BASIC_SELF_LOCATION);
+                OpenAPI_list_add(LcsMoData.allowed_service_classes, (void *) OpenAPI_lcs_mo_service_class_TRANSFER_TO_THIRD_PARTY);
+                break;
+
+            case OGS_OP_LCS_MO_SERVICE_CLASS_AUTONOMOUS_TRANSFER:
+                OpenAPI_list_add(LcsMoData.allowed_service_classes, (void *) OpenAPI_lcs_mo_service_class_AUTONOMOUS_SELF_LOCATION);
+                OpenAPI_list_add(LcsMoData.allowed_service_classes, (void *) OpenAPI_lcs_mo_service_class_TRANSFER_TO_THIRD_PARTY);
+                break;
+
+            case OGS_OP_LCS_MO_SERVICE_CLASS_ALL_ALLOWED:
+                OpenAPI_list_add(LcsMoData.allowed_service_classes, (void *) OpenAPI_lcs_mo_service_class_BASIC_SELF_LOCATION);
+                OpenAPI_list_add(LcsMoData.allowed_service_classes, (void *) OpenAPI_lcs_mo_service_class_AUTONOMOUS_SELF_LOCATION);
+                OpenAPI_list_add(LcsMoData.allowed_service_classes, (void *) OpenAPI_lcs_mo_service_class_TRANSFER_TO_THIRD_PARTY);
+                break;
+
+            /* Otherwise, we report HTTP 404 Not Found as indicator for no subscription data (TS 29.503, 5.2.2.2.16)  */
+            default:
+                OpenAPI_list_free(LcsMoData.allowed_service_classes);
+
+                strerror = ogs_msprintf("No LCS Mobile Originated Subscription data available");
+                status = OGS_SBI_HTTP_STATUS_NOT_FOUND;
+                goto cleanup;
+        }
+
+        response = ogs_sbi_build_response(&sendmsg, OGS_SBI_HTTP_STATUS_OK);
+        ogs_assert(response);
+        ogs_assert(true == ogs_sbi_server_send_response(stream, response));
+
+        OpenAPI_list_free(LcsMoData.allowed_service_classes);
+    }
+
+    /* Free allocated resources */
+    ogs_subscription_data_free(&subscription_data);
+
+    return true;
+
+cleanup:
+    ogs_assert(strerror);
+    ogs_assert(status);
+    ogs_error("%s", strerror);
+    ogs_assert(true ==
+        ogs_sbi_server_send_error(stream, status, recvmsg, strerror, NULL,
+                NULL));
+    ogs_free(strerror);
+
+    ogs_subscription_data_free(&subscription_data);
+
+    return false;
+}
+
 bool udr_nudr_dr_handle_subscription_provisioned(
         ogs_sbi_stream_t *stream, ogs_sbi_message_t *recvmsg)
 {
