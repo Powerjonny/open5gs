@@ -24,6 +24,7 @@
 
 #include "SS_Component.h"
 #include "SS_ExtensionContainer.h"
+#include "SS_FacilityNotSupParam.h"
 #include "SS_GSMMAPLocalErrorcode.h"
 #include "SS_GSMMAPOperationLocalvalue.h"
 #include "SS_GeneralProblem.h"

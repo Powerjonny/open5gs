@@ -18,6 +18,7 @@
 libasn1c_ss_sources = files('''
 SS_Component.c
 SS_ExtensionContainer.c
+SS_FacilityNotSupParam.c
 SS_GSMMAPLocalErrorcode.c
 SS_GSMMAPOperationLocalvalue.c
 SS_GeneralProblem.c

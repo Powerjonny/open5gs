@@ -331,7 +331,18 @@ ExtensionSet	MAP-EXTENSION ::=
 PCS-Extensions ::= SEQUENCE {
 	...}
 
--- SS data types
+-- Error data types (TS 29.002, 17.6.6)
+-- lcs-MOLR operation has errors: systemFailure, unexpectedDataValue, dataMissing, facilityNotSupported, ss-SubscriptionViolation, positionMethodFailure
+-- The following definitions can be used as a ReturnErrorParameter.
+
+FacilityNotSupParam ::= SEQUENCE {
+    extensionContainer ExtensionContainer OPTIONAL,
+    ...,
+    shapeOfLocationEstimateNotSupported [0] NULL OPTIONAL,
+    neededLcsCapabilityNotSupportedInServingNode [1] NULL OPTIONAL
+} 
+
+-- SS data types (TS 24.080)
 
 LCS-MOLRArg ::= SEQUENCE {
    molr-Type                         [0] IMPLICIT ENUMERATED {
