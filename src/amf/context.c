@@ -3362,7 +3362,7 @@ amf_create_location_request(const char *supi, ogs_sbi_nf_instance_t *lmf, ogs_lo
 	ogs_assert(location_request->lmf_id);
 	location_request->type = type;
 
-    /* Adding MO-LR data if required*/
+    /* Adding MO-LR data if required */
     if(type == LOCATION_REQUEST_MOBILE_ORIGINATED)
     {
         ogs_assert(data);
@@ -3393,6 +3393,11 @@ amf_remove_location_request(amf_location_request_t *location_request)
 	{
 		ogs_free(location_request->lmf_id);
 	}
+
+    if(location_request->gmlc_id)
+    {
+        ogs_free(location_request->gmlc_id);
+    }
 
     if(location_request->molr.arg)
     {

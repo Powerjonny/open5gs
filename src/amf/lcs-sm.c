@@ -42,6 +42,7 @@ void lcs_state_final(ogs_fsm_t *s, amf_event_t *e)
 void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
 {
     int rv, len;
+    char *gmlc_id = NULL;
     ogs_ss_message_t message;
     amf_ue_t *amf_ue;
     ogs_pkbuf_t *pkbuf = NULL;
@@ -62,6 +63,19 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
             break;
 
         case OGS_FSM_EXIT_SIG:
+            break;
+
+        case AMF_EVENT_LCS_UE_POSITION:
+            /*
+             * TS 24.080, p. 42 (lcs-MOLRRes):
+             *
+             * The locationEstimate and the add-locationEstimate parameters shall not be sent if
+             * the supportedGADShapes parameter has been received in LCS-MOLRArg
+             * and the shape encoded in locationEstimate or add-LocationEstimate is not marked
+             * as supported in supportedGADShapes. In such a case LCS-MOLRArg
+             * shall be rejected with error FacilityNotSupported with additional indication
+             * shapeOfLocationEstimateNotSupported.
+             */
             break;
 
         case AMF_EVENT_LCS_MESSAGE:
@@ -183,7 +197,7 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                                     }
 
                                     /*
-                                     * [...] If the UE i requesting that its location be sent to an LCS client, the message
+                                     * [...] If the UE is requesting that its location be sent to an LCS client, the message
                                      * shall include the identity of the LCS client or the AF, and may include the address
                                      * of the address of the GMLC through which the LCS client or AF (via NEF) should be
                                      * accessed. In addition, a Service Type indicates which MO-LR service of the LCS client
@@ -195,6 +209,36 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                                     {
                                         //TODO: implement forwarding to an LCS client via GMLC
                                         ogs_error("[%s] Forwarding of the UE's location to an LCS client or AF is currently not implemented.", amf_ue->supi);
+                                        //TODO: send error message back to UE
+                                        break;
+                                    }
+
+                                    /*
+                                     * [...] For a LCS 5GC-MO-LR requesting location transfer to an LCS Client or AF, the AMF
+                                     * shall assign a GMLC address, i.e., VGMLC address, which is stored in the AMF. If a
+                                     * VGMLC address is not available, the AMF may reject the location request.
+                                     *
+                                     * NOTE:
+                                     * The specification is unclear at this point: In step 7 of TS 23.273, 6.2 (MO-LR procedure),
+                                     * we need a VGMLC address. Steps 8 - 11 are skipped, when no forwarding to a LCS Client or AF
+                                     * is desired. Therefore, GMLC interactions will take place. So, we assign a GMLC address here.
+                                     * Furthermore, if a GMLC is not available, we generally reject the location request by sending
+                                     * an ReturnError message back to the target UE with error cause "systemFailure".
+                                     */
+                                    ogs_list_for_each(&ogs_sbi_self()->nf_instance_list, nf) {
+                                        ogs_assert(nf);
+
+                                        if(nf->nf_type == OpenAPI_nf_type_GMLC && nf->nf_status == OpenAPI_nf_status_REGISTERED)
+                                        {
+                                            gmlc_id = ogs_strdup(NF_INSTANCE_ID(nf));;
+                                            break;
+                                        }
+                                    }
+
+                                    if(!gmlc_id)
+                                    {
+                                        ogs_error("[%s] No GMLC instance available. Rejecting received MO-LR.", amf_ue->supi);
+                                        //TODO: Send error message back to UE.
                                         break;
                                     }
 
@@ -233,7 +277,11 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                                         //TODO: Send ReturnError SS message with cause SS_GSMMAPLocalErrorcode_systemFailure back to UE.
                                         break;
                                     }
-                                    molr = 0; //address is now stored in LR.
+                                    molr = 0; //address is stored in LR now.
+
+                                    /* Store target GMLC NF ID */
+                                    location_request->gmlc_id = gmlc_id;
+                                    gmlc_id = 0; //address is stored in LR now.
 
                                     /* Store Transaction and Invoke ID of received message in LR data */
                                     location_request->molr.transaction_id = message.header.transaction_identifier;
@@ -264,6 +312,11 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                                 ogs_free(molr);
                                 molr = 0;
                             }
+
+                            if(gmlc_id)
+                            {
+                                ogs_free(gmlc_id);
+                            }
                             break;
 
                         default:
@@ -273,7 +326,8 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                     break;
 
                 case SS_MESSAGE_TYPE_PS_RELEASE_COMPLETE:
-                    ogs_warn("[%s] RELEASE COMPLETE message is not handled in idle state.", amf_ue->supi);
+                    ogs_warn("[%s] RELEASE COMPLETE message is currently not handled.", amf_ue->supi);
+                    //TODO: mark LR as released if present => remove it, if DetermineLocation response is received.
                     break;
 
                 default:
@@ -311,6 +365,19 @@ void lcs_state_operational(ogs_fsm_t *s, amf_event_t *e)
 
         case OGS_FSM_EXIT_SIG:
             //TODO: Clear LCS session timer
+            break;
+
+        case AMF_EVENT_LCS_UE_POSITION:
+            /*
+             * TS 24.080, p. 42 (lcs-MOLRRes):
+             *
+             * The locationEstimate and the add-locationEstimate parameters shall not be sent if
+             * the supportedGADShapes parameter has been received in LCS-MOLRArg
+             * and the shape encoded in locationEstimate or add-LocationEstimate is not marked
+             * as supported in supportedGADShapes. In such a case LCS-MOLRArg
+             * shall be rejected with error FacilityNotSupported with additional indication
+             * shapeOfLocationEstimateNotSupported.
+             */
             break;
 
         case AMF_EVENT_LCS_MESSAGE:

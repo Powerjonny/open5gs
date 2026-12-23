@@ -105,6 +105,7 @@ typedef struct amf_location_request_s {
     char *supi;                             /* SUPI of target UE */
 
     char *lmf_id;          					/* Assigned LMF instance ID */
+    char *gmlc_id;                          /* Assigned GMLC instance ID */
 
     /* MO-LR data */
     struct {
