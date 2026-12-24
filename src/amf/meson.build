@@ -61,6 +61,7 @@ libamf_sources = files('''
     gmm-sm.c
 
     lcs-sm.c
+    lcs-path.c
 
     amf-sm.c
 

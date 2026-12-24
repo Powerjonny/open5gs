@@ -990,7 +990,7 @@ int nas_5gs_send_gmm_reject_from_sbi(amf_ue_t *amf_ue, int status)
 
 int nas_5gs_send_dl_nas_transport(ran_ue_t *ran_ue, amf_sess_t *sess,
         uint8_t payload_container_type, ogs_pkbuf_t *payload_container,
-        ogs_nas_5gmm_cause_t cause, uint8_t backoff_time)
+        ogs_nas_5gmm_cause_t cause, uint8_t backoff_timer)
 {
     int rv;
 
@@ -1019,7 +1019,7 @@ int nas_5gs_send_dl_nas_transport(ran_ue_t *ran_ue, amf_sess_t *sess,
     ogs_warn("[%s] DL NAS transport", amf_ue->suci);
 
     gmmbuf = gmm_build_dl_nas_transport(sess,
-            payload_container_type, payload_container, cause, backoff_time);
+            payload_container_type, payload_container, cause, backoff_timer);
     if (!gmmbuf) {
         ogs_error("gmm_build_dl_nas_transport() failed");
         return OGS_ERROR;

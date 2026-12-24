@@ -243,6 +243,21 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                                     }
 
                                     /*
+                                     * [...] The AMF verifies the subscription profile of the UE an decides if
+                                     * the requested service is allowed or not by checking the Mobile Originated
+                                     * data retrieved from UDM during the UE Registration Procedure.
+                                     */
+                                    if(!amf_ue->lcs_mo_data.basic_self_location
+                                       || (molr->lcsClientExternalID && !amf_ue->lcs_mo_data.transfer_to_third_party))
+                                    {
+                                        ogs_error("[%s] Requested MO-LR service (own location%s is not allowed.",
+                                            amf_ue->supi, (molr->lcsClientExternalID) ? ", transfer to LCS client)" : ")");
+                                        //TODO: Send error message back to UE
+                                        break;
+                                    }
+
+
+                                    /*
                                      * [...] If the requested type of location is "current or last known location" and the
                                      * requested maximum age of location information is available, the AMF verifies whether
                                      * it stores the previously obtained location estimate and related timestamp (if available)
