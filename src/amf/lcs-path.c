@@ -19,25 +19,25 @@
 #include "lcs-path.h"
 #include "nas-path.h"
 
-int amf_lcs_send_to_ue(amf_ue_t *amf_ue, ogs_pkbuf_t *pkbuf)
+int amf_lcs_send_to_ue(amf_ue_t *amf_ue, ogs_pkbuf_t* (*build)(amf_lcs_build_param_t*), amf_lcs_build_param_t *params)
 {
     int r;
     ogs_pkbuf_t *gmmbuf = NULL;
     ran_ue_t *ran_ue = NULL;
 
     ogs_assert(amf_ue);
-    ogs_assert(pkbuf);
+    ogs_assert(build);
+    ogs_assert(params);
 
     /* Looking for a corresponding RAN UE context */
     ran_ue = ran_ue_find_by_id(amf_ue->ran_ue_id);
     if (!ran_ue) {
-        ogs_pkbuf_free(pkbuf);
         ogs_error("[%s] RAN UE context not found.", amf_ue->supi);
         return OGS_ERROR;
     }
 
-    /* Include LCS message in NAS, function also frees @pkbuf implicitly */
-    gmmbuf = gmm_build_dl_nas_transport_positioning(amf_ue, OGS_NAS_PAYLOAD_CONTAINER_LCS, pkbuf, NULL, 0);
+    /* Build and include LCS message in NAS, @pkbuf is freed implicitly */
+    gmmbuf = gmm_build_dl_nas_transport_positioning(amf_ue, OGS_NAS_PAYLOAD_CONTAINER_LCS, build(params), NULL, 0);
     ogs_assert(gmmbuf);
 
     /* Send encoded NAS message to target UE via RAN */

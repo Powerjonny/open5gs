@@ -688,10 +688,7 @@ ogs_pkbuf_t *gmm_build_dl_nas_transport_positioning(amf_ue_t *amf_ue,
     if(payload_container_type == OGS_NAS_PAYLOAD_CONTAINER_LPP
        || payload_container_type == OGS_NAS_PAYLOAD_CONTAINER_UPP_CMI)
     {
-        if(!routing)
-        {
-            return NULL;
-        }
+        ogs_assert(routing);
 
     	dl_nas_transport->presencemask |= OGS_NAS_5GS_DL_NAS_TRANSPORT_ADDITIONAL_INFORMATION_PRESENT;
 	    memcpy(&dl_nas_transport->additional_information, routing, sizeof(dl_nas_transport->additional_information));

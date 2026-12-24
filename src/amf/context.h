@@ -1200,6 +1200,8 @@ lcs_up_context_t* amf_find_lcs_up_context_by_supi_nfid(const char *supi, const c
 amf_location_request_t* amf_create_location_request(const char *supi, ogs_sbi_nf_instance_t *lmf, ogs_location_request_type_t type, void *data);
 void amf_remove_location_request(amf_location_request_t *location_request);
 amf_location_request_t* amf_find_location_request_by_id(ogs_pool_id_t id);
+amf_location_request_t* amf_find_location_request_by_transaction_id(char *supi, uint8_t transaction_id);
+amf_location_request_t* amf_find_location_request_by_invoke_id(char *supi, long invoke_id);
 
 uint8_t amf_selected_int_algorithm(amf_ue_t *amf_ue);
 uint8_t amf_selected_enc_algorithm(amf_ue_t *amf_ue);

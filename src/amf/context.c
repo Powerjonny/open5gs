@@ -3417,3 +3417,37 @@ amf_find_location_request_by_id(ogs_pool_id_t id)
 
     return location_request;
 }
+
+amf_location_request_t* amf_find_location_request_by_transaction_id(char *supi, uint8_t transaction_id)
+{
+    amf_location_request_t *location_request = NULL;
+
+    ogs_assert(supi);
+
+    ogs_list_for_each(&self.location_request_list, location_request) {
+        if (strcmp(location_request->supi, supi) == 0
+            && transaction_id == location_request->molr.transaction_id)
+        {
+            return location_request;
+        }
+    }
+
+    return NULL;
+}
+
+amf_location_request_t* amf_find_location_request_by_invoke_id(char *supi, long invoke_id)
+{
+    amf_location_request_t *location_request = NULL;
+
+    ogs_assert(supi);
+
+    ogs_list_for_each(&self.location_request_list, location_request) {
+        if (strcmp(location_request->supi, supi) == 0
+            && invoke_id == location_request->molr.invoke_id)
+        {
+            return location_request;
+        }
+    }
+
+    return NULL;
+}

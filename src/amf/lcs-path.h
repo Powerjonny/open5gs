@@ -21,12 +21,13 @@
 #define AMF_LCS_PATH_H
 
 #include "context.h"
+#include "lcs-build.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-int amf_lcs_send_to_ue(amf_ue_t *amf_ue, ogs_pkbuf_t *pkbuf);
+int amf_lcs_send_to_ue(amf_ue_t *amf_ue, ogs_pkbuf_t* (*build)(amf_lcs_build_param_t*), amf_lcs_build_param_t*);
 
 #ifdef __cplusplus
 }
