@@ -126,6 +126,8 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                         ogs_warn("[%s] Only REGISTER message with an invoke components is currently handled.", amf_ue->supi);
                         break;
                     }
+
+                    //TODO: Move the following code to a separate function, e.g. called amf_lcs_handle_invoke_component()
                     invoke = message.components[0].choice.invoke;
                     ogs_assert(invoke);
 
@@ -133,7 +135,16 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                     if(invoke->opCode.present != SS_MAP_OPERATION_PR_localValue)
                     {
                         ogs_warn("[%s] REGISTER(invoke) message operation is currently not supported.", amf_ue->supi);
-                        //TODO: Send a SS error message back to UE: ResultProblem mit InvokeProblem (Unrecognized Operation)
+
+                        /* Send Reject message to UE */
+                        params.code = SS_InvokeProblem_unrecognizedOperation;
+                        params.invoke_id = invoke->invokeID;
+                        params.transaction_id = message.header.transaction_identifier;
+                        params.problem = SS_Reject__problem_PR_invokeProblem;
+
+                        rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_reject, &params);
+                        ogs_expect(rv == OGS_OK);
+                        ogs_assert(rv == OGS_OK);
                         break;
                     }
 
@@ -163,7 +174,14 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                             if (!pkbuf) {
                                 ogs_error("ogs_pkbuf_alloc() failed");
 
-                                //TODO: SS error message with systemfailure cause
+                                /* Send ReturnError message to UE */
+                                params.code = SS_GSMMAPLocalErrorcode_systemFailure;
+                                params.invoke_id = invoke->invokeID;
+                                params.transaction_id = message.header.transaction_identifier;
+
+                                rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
+                                ogs_expect(rv == OGS_OK);
+                                ogs_assert(rv == OGS_OK);
                                 break;
                             }
                             ogs_pkbuf_put(pkbuf, invoke->invokeparameter->size);
@@ -180,7 +198,15 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                                 ogs_free(molr);
                                 molr = 0;
 
-                                //TODO: SS error message with systemfailure cause
+                                /* Send ReturnError message to UE */
+                                params.code = SS_GSMMAPLocalErrorcode_systemFailure;
+                                params.invoke_id = invoke->invokeID;
+                                params.transaction_id = message.header.transaction_identifier;
+
+                                rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
+                                ogs_expect(rv == OGS_OK);
+                                ogs_assert(rv == OGS_OK);
+
                                 break;
                             }
 

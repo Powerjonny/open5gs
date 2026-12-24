@@ -118,8 +118,64 @@ ogs_pkbuf_t* amf_lcs_build_return_result(amf_lcs_build_param_t *params)
 
 ogs_pkbuf_t* amf_lcs_build_reject(amf_lcs_build_param_t *params)
 {
-    //TODO:
-    return NULL;
+    ogs_ss_message_t message;
+    SS_Component_t component;
+    ogs_pkbuf_t *pkbuf = NULL;
+
+    ogs_assert(params);
+    ogs_assert(params->problem);
+
+    /* Initialize RELEASE COMPLETE message */
+    memset(&message, 0, sizeof(message));
+    message.header.protocol_discriminator = SS_PROTOCOL_DISCRIMINATOR;
+    SET_TRANSACTION_IDENTIFIER(message.header.transaction_identifier, params->transaction_id, SS_TRANSACTION_IDENTIFIER_FLAG_OTHER);
+    // the macro above extracts the old transaction ID value automatically ;-)
+    message.header.message_type = SS_MESSAGE_TYPE_PS_RELEASE_COMPLETE;
+    message.present = SS_MESSAGE_RELEASE_COMPLETE_PRESENT;
+
+    /* Create Reject component */
+    memset(&component, 0, sizeof(component));
+    component.present = SS_Component_PR_reject;
+    component.choice.reject = ogs_calloc(1, sizeof(struct SS_Reject));
+    ogs_assert(component.choice.reject);
+
+    component.choice.reject->problem.present = params->problem;
+    switch(params->problem)
+    {
+        case SS_Reject__problem_PR_generalProblem:
+            component.choice.reject->problem.choice.generalProblem = params->code;
+            break;
+
+        case SS_Reject__problem_PR_invokeProblem:
+            component.choice.reject->problem.choice.invokeProblem = params->code;
+            break;
+
+        case SS_Reject__problem_PR_returnResultProblem:
+            component.choice.reject->problem.choice.returnResultProblem = params->code;
+            break;
+
+        case SS_Reject__problem_PR_returnErrorProblem:
+            component.choice.reject->problem.choice.returnErrorProblem = params->code;
+            break;
+
+        default:
+            ogs_assert_if_reached();
+    }
+
+    /* ASN.1 DER encoding of ReturnError component */
+    pkbuf = ogs_asn_encode_der(&asn_DEF_SS_Component, (void*)&component);
+    ogs_assert(pkbuf);
+    ogs_assert(pkbuf->len <= SS_COMPONENT_SIZE_MAX);
+
+    /* Adding component as Facility IE to RELEASE COMPLETE message */
+    message.choice.complete.presencemask |= SS_RELEASE_COMPLETE_FACILITY_PRESENT;
+    message.choice.complete.facility.iei = SS_FACILITY_IEI;
+    message.choice.complete.facility.length = pkbuf->len;
+    memcpy(message.choice.complete.facility.components, pkbuf->data, pkbuf->len);
+    ogs_pkbuf_free(pkbuf);
+
+    /* Encode SS message */
+    return ogs_ss_encode(&message);
 }
 
 /* ---------------------------------------------------------------------------------------------------------------------- */
