@@ -287,6 +287,17 @@ void udm_state_operational(ogs_fsm_t *s, udm_event_t *e)
         CASE(OGS_SBI_SERVICE_NAME_NUDM_SDM)
             api_version = OGS_SBI_API_V2;
             break;
+        CASE(OGS_SBI_SERVICE_NAME_NUDR_DR)
+            /* LCS MO-LR service subscription data already uses API v2 */
+            if(strcmp(message.h.resource.component[2], OGS_SBI_RESOURCE_NAME_LCS_MO_DATA) == 0)
+            {
+                api_version = OGS_SBI_API_V2;
+            }
+            else
+            {
+                api_version = OGS_SBI_API_V1;
+            }
+            break;
         DEFAULT
             api_version = OGS_SBI_API_V1;
         END
@@ -436,7 +447,6 @@ void udm_state_operational(ogs_fsm_t *s, udm_event_t *e)
 
                 /* Because we used SBI API v2, we have to check here... */
                 CASE(OGS_SBI_RESOURCE_NAME_LCS_MO_DATA)
-                    //TODO: check HTTP response code
                     goto subscr;
 
                 DEFAULT

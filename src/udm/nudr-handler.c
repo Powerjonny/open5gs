@@ -609,7 +609,56 @@ bool udm_nudr_dr_handle_subscription(
     udm_ue_t *udm_ue, ogs_sbi_stream_t *stream, int state,
     ogs_sbi_message_t *recvmsg)
 {
-    //TODO: implementation open.
+    char *strerror = NULL;
+    ogs_sbi_server_t *server = NULL;
+
+    ogs_sbi_message_t sendmsg;
+    ogs_sbi_response_t *response = NULL;
+
+    ogs_assert(udm_ue);
+    ogs_assert(stream);
+    server = ogs_sbi_server_from_stream(stream);
+    ogs_assert(server);
+
+    ogs_assert(recvmsg);
+
+    memset(&sendmsg, 0, sizeof(sendmsg));
+
+    SWITCH(recvmsg->h.resource.component[2])
+        CASE(OGS_SBI_RESOURCE_NAME_LCS_MO_DATA)
+
+        OpenAPI_lcs_mo_data_t *LcsMoData = recvmsg->LcsMoData;
+        if (recvmsg->res_status != OGS_SBI_HTTP_STATUS_OK || !LcsMoData) {
+            ogs_debug("[%s] LCS MO-LR services are not allowed.", udm_ue->supi);
+            ogs_assert(true ==
+                ogs_sbi_server_send_error(
+                   stream, recvmsg->res_status,
+                   recvmsg, "LCS MO-LR services are not allowed. ",
+                   udm_ue->supi, NULL));
+            return false;
+        }
+
+        sendmsg.LcsMoData = OpenAPI_lcs_mo_data_copy(sendmsg.LcsMoData, LcsMoData);
+        response = ogs_sbi_build_response(&sendmsg, recvmsg->res_status);
+        ogs_assert(response);
+        ogs_assert(true == ogs_sbi_server_send_response(stream, response));
+        OpenAPI_lcs_mo_data_free(sendmsg.LcsMoData);
+        break;
+
+        DEFAULT
+            strerror = ogs_msprintf("[%s] Invalid resource name [%s]",
+                    udm_ue->supi, recvmsg->h.resource.component[2]);
+            ogs_assert(strerror);
+
+            ogs_error("%s", strerror);
+            ogs_assert(true ==
+                ogs_sbi_server_send_error(
+                    stream, OGS_SBI_HTTP_STATUS_BAD_REQUEST,
+                    recvmsg, strerror, NULL, NULL));
+            ogs_free(strerror);
+            return false;
+        END
+
     return true;
 }
 
@@ -792,7 +841,7 @@ bool udm_nudr_dr_handle_subscription_provisioned(
 
     DEFAULT
         strerror = ogs_msprintf("[%s] Invalid resource name [%s]",
-                udm_ue->supi, recvmsg->h.resource.component[3]);
+                udm_ue->supi, recvmsg->h.resource.component[4]);
         ogs_assert(strerror);
 
         ogs_error("%s", strerror);

@@ -877,14 +877,14 @@ typedef struct ogs_subscription_data_s {
     char *imsi;
 
     /* Allowed LCS MO-LR service classes (TS 29.503, 6.1.6.3.11) */
-#define OGS_OP_LCS_MO_SERVICE_CLASS_NOT_ALLOWED         (1<<0)
-#define OGS_OP_LCS_MO_SERVICE_CLASS_BASIC_SELF          (1<<1)
-#define OGS_OP_LCS_MO_SERVICE_CLASS_AUTONOMOUS          (1<<2)
-#define OGS_OP_LCS_MO_SERVICE_CLASS_TRANSFER            (1<<3)
-#define OGS_OP_LCS_MO_SERVICE_CLASS_BASIC_AUTONOMOUS    (1<<4)
-#define OGS_OP_LCS_MO_SERVICE_CLASS_BASIC_TRANSFER      (1<<5)
-#define OGS_OP_LCS_MO_SERVICE_CLASS_AUTONOMOUS_TRANSFER (1<<6)
-#define OGS_OP_LCS_MO_SERVICE_CLASS_ALL_ALLOWED         (1<<7)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_NOT_ALLOWED         (0)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_BASIC_SELF          (1)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_AUTONOMOUS          (2)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_TRANSFER            (3)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_BASIC_AUTONOMOUS    (4)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_BASIC_TRANSFER      (5)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_AUTONOMOUS_TRANSFER (6)
+#define OGS_OP_LCS_MO_SERVICE_CLASS_ALL_ALLOWED         (7)
     uint32_t lcs_mo_service_class;
 
 #define OGS_MAX_NUM_OF_MSISDN                                   2

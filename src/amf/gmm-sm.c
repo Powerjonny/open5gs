@@ -3035,16 +3035,36 @@ void gmm_state_initial_context_setup(ogs_fsm_t *s, amf_event_t *e)
             CASE(OGS_SBI_RESOURCE_NAME_SDM_SUBSCRIPTIONS)
                 if ((sbi_message->res_status != OGS_SBI_HTTP_STATUS_OK) &&
                     (sbi_message->res_status != OGS_SBI_HTTP_STATUS_CREATED)) {
-                    ogs_error("[%s] HTTP response error [%d] in (%s:%s)",
-                            amf_ue->supi, sbi_message->res_status,
-                            sbi_message->h.method,
-                            sbi_message->h.resource.component[1]);
-                    r = nas_5gs_send_gmm_reject(
-                            ran_ue_find_by_id(amf_ue->ran_ue_id), amf_ue,
-                            OGS_5GMM_CAUSE_5GS_SERVICES_NOT_ALLOWED);
-                    ogs_expect(r == OGS_OK);
-                    ogs_assert(r != OGS_ERROR);
-                    OGS_FSM_TRAN(&amf_ue->sm, &gmm_state_exception);
+                    /*
+                     * UE shall not be rejected, if no LCS MO-LR service class
+                     * data are available in UDR (TS 29.503, 5.2.2.2.16).
+                     */
+                    if(strcmp(OGS_SBI_RESOURCE_NAME_LCS_MO_DATA, sbi_message->h.resource.component[1]) == 0 &&
+                       sbi_message->res_status == OGS_SBI_HTTP_STATUS_NOT_FOUND)
+                    {
+                        ogs_info("[%s] No LCS MO-LR service class subscription data available.", amf_ue->supi);
+
+                        /* Continue registration procedure */
+                        r = amf_ue_sbi_discover_and_send(
+                            OGS_SBI_SERVICE_TYPE_NUDM_SDM, NULL,
+                            amf_nudm_sdm_build_get,
+                            amf_ue, state, (char *)OGS_SBI_RESOURCE_NAME_SMF_SELECT_DATA);
+                        ogs_expect(r == OGS_OK);
+                        ogs_assert(r != OGS_ERROR);
+                    }
+                    else
+                    {
+                        ogs_error("[%s] HTTP response error [%d] in (%s:%s)",
+                                amf_ue->supi, sbi_message->res_status,
+                                sbi_message->h.method,
+                                sbi_message->h.resource.component[1]);
+                        r = nas_5gs_send_gmm_reject(
+                                ran_ue_find_by_id(amf_ue->ran_ue_id), amf_ue,
+                                OGS_5GMM_CAUSE_5GS_SERVICES_NOT_ALLOWED);
+                        ogs_expect(r == OGS_OK);
+                        ogs_assert(r != OGS_ERROR);
+                        OGS_FSM_TRAN(&amf_ue->sm, &gmm_state_exception);
+                    }
                     break;
                 }
 

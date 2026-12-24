@@ -527,19 +527,29 @@ bool udr_nudr_dr_handle_subscription(
                 OpenAPI_list_add(LcsMoData.allowed_service_classes, (void *) OpenAPI_lcs_mo_service_class_TRANSFER_TO_THIRD_PARTY);
                 break;
 
-            /* Otherwise, we report HTTP 404 Not Found as indicator for no subscription data (TS 29.503, 5.2.2.2.16)  */
+            /*
+             * Otherwise, we report HTTP 404 Not Found as indicator that LCS MO-LR
+             * services are not allowed to be used (TS 29.503, 5.2.2.2.16).
+             */
             default:
-                OpenAPI_list_free(LcsMoData.allowed_service_classes);
-
-                strerror = ogs_msprintf("No LCS Mobile Originated Subscription data available");
+                /* We do not handle this as error */
+                strerror = ogs_msprintf("LCS Mobile Originated services are not allowed.");
                 status = OGS_SBI_HTTP_STATUS_NOT_FOUND;
-                goto cleanup;
+
+                ogs_assert(strerror);
+                ogs_assert(true ==
+                    ogs_sbi_server_send_error(stream, status, recvmsg, strerror, NULL,
+                        NULL));
+                ogs_free(strerror);
+
+                goto end;
         }
 
         response = ogs_sbi_build_response(&sendmsg, OGS_SBI_HTTP_STATUS_OK);
         ogs_assert(response);
         ogs_assert(true == ogs_sbi_server_send_response(stream, response));
 
+end:
         OpenAPI_list_free(LcsMoData.allowed_service_classes);
     }
 
