@@ -60,7 +60,7 @@ struct SS_Component;
     vAR = (fLAG << 3); \
 	if(vALUE <= SS_TRANSACTION_IDENTIFIER_VALUE_MAX && vALUE > 0) \
 	{ \
-		vAR |= (0b1111 & vALUE); \
+		vAR |= (0b111 & vALUE); \
 	} \
 }
 

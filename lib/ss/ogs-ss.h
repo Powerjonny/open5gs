@@ -57,7 +57,7 @@
 
 #include "ss/types.h"
 #include "ss/message.h"
-//#include "ss/encoder.h"
+#include "ss/encoder.h"
 #include "ss/decoder.h"
 
 #undef OGS_SS_INSIDE

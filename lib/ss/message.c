@@ -84,10 +84,44 @@ ogs_pkbuf_t*
 ogs_ss_encode(ogs_ss_message_t *message)
 {
     ogs_pkbuf_t *pkbuf = NULL;
+    int encoded = 0, size;
 
     ogs_assert(message);
 
-    //TODO:
+    /* Allocate a new pkbuf structure */
+    pkbuf = ogs_pkbuf_alloc(NULL, OGS_MAX_SDU_LEN);
+    ogs_assert(pkbuf);
+    ogs_pkbuf_put(pkbuf, OGS_MAX_SDU_LEN);
+
+    /* Copy SS message header */
+    size = 2;
+    ogs_assert(ogs_pkbuf_pull(pkbuf, size));
+    memcpy(pkbuf->data - size, &message->header, size);
+    encoded += size;
+
+    /* Continue depending on message type */
+    switch(message->header.message_type)
+    {
+        /* FACILITY message (TS 24.080, 2.3) */
+        case SS_MESSAGE_TYPE_PS_FACILITY:
+            ogs_assert(message->present == SS_MESSAGE_FACILITY_PRESENT);
+            encoded += ogs_ss_encode_facility(&message->choice.facility, pkbuf);
+            break;
+
+        /* RELEASE COMPLETE message (TS 24.080, 2.5) */
+        case SS_MESSAGE_TYPE_PS_RELEASE_COMPLETE:
+            ogs_assert(message->present == SS_MESSAGE_RELEASE_COMPLETE_PRESENT);
+            encoded += ogs_ss_encode_release_complete(&message->choice.complete, pkbuf);
+            break;
+
+        default:
+            ogs_error("Invalid message type (%.2x) detected during encoding.", message->header.message_type);
+            break;
+    }
+
+    /* Align data pointer of pkbuf + reset length */
+    ogs_assert(ogs_pkbuf_push(pkbuf, encoded));
+    pkbuf->len = encoded;
 
     return pkbuf;
 }
