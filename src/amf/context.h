@@ -82,10 +82,12 @@ typedef struct amf_ss_transaction_s
     long operation_code;                /* Operation code */
 
     void *data;                         /* generic data depending on operation */
+    void (*clear)(void*);               /* callback if @data must be cleared */
 
 #define CLEAR_SS_TRANSACTION_TIMER(__sS_tRANS_TIMER) \
     do { \
         ogs_timer_stop((__sS_tRANS_TIMER).timer); \
+        (__sS_tRANS_TIMER).count = 0; \
     } while(0);
     struct {
         ogs_timer_t     *timer;
@@ -1223,6 +1225,7 @@ amf_ss_transaction_t* amf_create_ss_transaction(const char *supi, uint8_t transa
 void amf_remove_ss_transaction(amf_ss_transaction_t *transaction);
 amf_ss_transaction_t* amf_find_ss_transaction_by_id(ogs_pool_id_t id);
 amf_ss_transaction_t* amf_find_ss_transaction_by_supi_tid(char *supi, uint8_t transaction_id);
+void amf_find_ss_transaction_by_supi(char *supi, ogs_list_t *list);
 
 uint8_t amf_selected_int_algorithm(amf_ue_t *amf_ue);
 uint8_t amf_selected_enc_algorithm(amf_ue_t *amf_ue);

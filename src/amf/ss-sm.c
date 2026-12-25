@@ -168,17 +168,32 @@ void ss_state_operational(ogs_fsm_t *s, amf_event_t *e)
                         break;
                     }
 
-                    //TODO: Stop SS transaction inactivity timer
+                    /* Break, if we are waiting for RELEASE COMPLETE message from UE side */
+                    if(transaction->inactivity.count > 0)
+                    {
+                        ogs_warn("[%s] RELEASE COMPLETE for SS transaction (%d) was already sent. Ignoring FACILITY message.",
+                                                                               transaction->supi, transaction->transaction_id);
+                        break;
+                    }
+
+                    /* Stop SS transaction inactivity timer */
+                    CLEAR_SS_TRANSACTION_TIMER(transaction->inactivity);
 
                     /* Handle included Invoke component */
                     rv = amf_ss_handle_invoke_component(amf_ue, message.components[0].choice.invoke, transaction);
                     if(rv != OGS_OK)
                     {
                         ogs_warn("[%s] FACILITY(invoke) message of SS transaction (ID=%d) could not be handled.", amf_ue->supi, transaction->transaction_id);
+
+                        /*
+                         * Set timer counter to 1 to skip retransmission of RELEASE COMPLETE message
+                         * because RELEASE COMPLETE with error was already sent to UE (@rv != OGS_OK).
+                         */
+                        transaction->inactivity.count = 1;
                     }
 
-                    //TODO: restart SS transaction inactivity timer
-
+                    /* Restart SS transaction inactivity timer */
+                    ogs_timer_start(transaction->inactivity.timer, amf_timer_cfg(AMF_TIMER_SS_INACTIVITY)->duration);
                     break;
 
                 case SS_MESSAGE_TYPE_PS_REGISTER:
@@ -191,7 +206,7 @@ void ss_state_operational(ogs_fsm_t *s, amf_event_t *e)
                     /* Handle included component: We assume currently 1 invoke component */
                     if(!message.num_components || message.components[0].present != SS_Component_PR_invoke)
                     {
-                        ogs_warn("[%s] Only REGISTER message with an invoke components is currently handled.", amf_ue->supi);
+                        ogs_warn("[%s] Received REGISTER message does not contain an invoke component.", amf_ue->supi);
                         break;
                     }
 
@@ -199,6 +214,8 @@ void ss_state_operational(ogs_fsm_t *s, amf_event_t *e)
                     transaction = amf_create_ss_transaction(amf_ue->supi, message.header.transaction_identifier);
                     if(!transaction)
                     {
+                        ogs_warn("[%s] SS transaction (ID=%d) already exists. Ignoring received REGISTER message.",
+                                            amf_ue->supi, (0b111 & message.header.transaction_identifier));
                         break;
                     }
 
@@ -206,15 +223,14 @@ void ss_state_operational(ogs_fsm_t *s, amf_event_t *e)
                     rv = amf_ss_handle_invoke_component(amf_ue, message.components[0].choice.invoke, transaction);
                     if(rv != OGS_OK)
                     {
-                        amf_remove_ss_transaction(transaction);
+                        /* Start inactivity timer (because RELEASE COMPLETE with error was already sent to UE) */
+                        transaction->inactivity.count = 1;
+                        ogs_timer_start(transaction->inactivity.timer, amf_timer_cfg(AMF_TIMER_SS_INACTIVITY)->duration);
                         break;
                     }
 
                     ogs_info("[%s] SS transaction (ID=%d, OP=%ld) successfully opened.", transaction->supi,
                                                                     transaction->transaction_id, transaction->operation_code);
-
-                    //TODO: Implement + start SS inactivity timer (during which FACILITY messages can be exchanged).
-
                     break;
 
                 case SS_MESSAGE_TYPE_PS_RELEASE_COMPLETE:

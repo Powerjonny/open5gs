@@ -28,9 +28,7 @@
  * @invoke: invoke component reference
  * @transaction: target SS transaction where @invoke belongs to
  *
- * return: OGS_OK on success, OGS_ERROR otherwise
- *
- * NOTE: This function must start @transaction->inactivity.timer, if SS result can directly send to UE.
+ * return: OGS_OK on success, OGS_ERROR otherwise (RELEASE COMPLETE must be sent to UE)
  */
 int
 amf_ss_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_transaction_t *transaction)
@@ -205,9 +203,6 @@ amf_ss_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tra
                     {
                         //TODO: implement forwarding to an LCS client via GMLC
                         ogs_warn("[%s] Forwarding of the UE's location to an LCS client or AF is currently not implemented.", amf_ue->supi);
-                        //TODO: send error message back to UE (systemFailure)
-
-                        goto err;
                     }
 
                     /*
@@ -317,7 +312,7 @@ amf_ss_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tra
                         ogs_expect(rv == OGS_OK);
                         ogs_assert(rv == OGS_OK);
 
-                        break;
+                        goto err;
                     }
                     molr = 0; //address is stored in LR now.
 

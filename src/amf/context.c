@@ -3423,7 +3423,6 @@ amf_ss_transaction_t* amf_create_ss_transaction(const char *supi, uint8_t transa
     transaction_id = (0xb111 & transaction_id);
     if(amf_find_ss_transaction_by_supi_tid((char*)supi, transaction_id))
     {
-        ogs_warn("[%s] SS transaction with ID=%d already exists.", supi, transaction_id);
         return NULL;
     }
 
@@ -3467,18 +3466,10 @@ void amf_remove_ss_transaction(amf_ss_transaction_t *transaction)
     /* Remove SS transaction from AMF's context list */
     ogs_list_remove(&self.ss_transaction_list, transaction);
 
-    /* Clear optional data field depending on current operation */
-    if(transaction->data)
+    /* Clear optional data field depending on assigned callback */
+    if(transaction->clear)
     {
-        /* Highest operation code is assigned to "explicitCT" operation (see: lib/asn1c/ss/SS_GSMMAPOperationLocalvalue.h) */
-        ogs_assert(transaction->operation_code >= 0 && transaction->operation_code <= SS_GSMMAPOperationLocalvalue_explicitCT);
-
-        //TODO: If @transaction->data is set, we clear it depending on global clear list (depending on opcode)
-        //TODO: mark LR as released if present => remove it, if DetermineLocation response is received.
-        //TODO: If the REGISTER message had an error (not the component), we did not send an error message. Therefore it could be
-        //      that there is no LR for the Transaction ID. In this case, we give a warning as debug output. => TS 24.010, 3.7.3a): If a RELEASE COMPLETE message is received specifying a transaction identifier that is not recognised as
-        //      relating to a call independent SS transaction that is in progress then the message shall be ignored. 
-        //TODO: implement a internal list in AMF context that stores ongoing SS transactions (just transaction ID, and procedure type (e.g. MO-LR))
+        transaction->clear(transaction->data);
     }
 
     /* Free allocated resources */
@@ -3523,4 +3514,21 @@ amf_ss_transaction_t* amf_find_ss_transaction_by_supi_tid(char *supi, uint8_t tr
     }
 
     return NULL;
+}
+
+void amf_find_ss_transaction_by_supi(char *supi, ogs_list_t *list)
+{
+    amf_ss_transaction_t *transaction = NULL;
+
+    ogs_assert(supi);
+    ogs_assert(list);
+
+    ogs_list_for_each(&self.ss_transaction_list, transaction) {
+        ogs_assert(transaction);
+
+        if (strcmp(transaction->supi, supi) == 0)
+        {
+            ogs_list_add(list, transaction);
+        }
+    }
 }

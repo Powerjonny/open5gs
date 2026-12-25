@@ -3424,6 +3424,7 @@ static int on_part_data(
         CASE(OGS_SBI_CONTENT_JSON_TYPE)
         CASE(OGS_SBI_CONTENT_5GNAS_TYPE)
         CASE(OGS_SBI_CONTENT_NGAP_TYPE)
+        CASE(OGS_SBI_CONTENT_LPP_TYPE)
             size_t offset = 0;
 
             if (data->part[data->num_of_part].content == NULL) {
@@ -3583,6 +3584,7 @@ cleanup:
 
         CASE(OGS_SBI_CONTENT_5GNAS_TYPE)
         CASE(OGS_SBI_CONTENT_NGAP_TYPE)
+        CASE(OGS_SBI_CONTENT_LPP_TYPE)
             http->part[http->num_of_part].content_id =
                 data.part[i].content_id;
             http->part[http->num_of_part].content_type =

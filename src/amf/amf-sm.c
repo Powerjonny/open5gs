@@ -28,6 +28,8 @@
 #include "nsmf-handler.h"
 #include "nnssf-handler.h"
 #include "nas-security.h"
+#include "ss-build.h"
+#include "ss-path.h"
 
 void amf_state_initial(ogs_fsm_t *s, amf_event_t *e)
 {
@@ -84,6 +86,8 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
 	amf_location_request_t *location_request = NULL;
 	amf_lcs_up_context_t *up_context = NULL;
     amf_ss_transaction_t *transaction = NULL;
+    amf_ss_build_param_t params;
+    ogs_list_t list;
 
     OpenAPI_nf_type_e requester_nf_type = OpenAPI_nf_type_NULL;
     ogs_sbi_discovery_option_t *discovery_option = NULL;
@@ -91,6 +95,8 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
     amf_sm_debug(e);
 
     ogs_assert(s);
+
+    ogs_list_init(&list);
 
     switch (e->h.id) {
     case OGS_FSM_ENTRY_SIG:
@@ -470,79 +476,115 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
                     	break;
                 	}
 
-					/* TS 29.572, 6.1.4.2.2 */
-                    switch(sbi_message.res_status)
-					{
-						/*
-						 * TS 29.572, 6.1.4.2.2:
-						 *
-						 * This case represents the successful delivery of
-						 * location assistance data to the UE, during MO-LR
-						 * requesting for location assistance data for the UE.
-						 */
-						case OGS_SBI_HTTP_STATUS_NO_CONTENT:
-							location_request = amf_find_location_request_by_id(OGS_POINTER_TO_UINT(sbi_xact->user_data));
-							sbi_xact->user_data = 0;
-							ogs_assert(location_request);
+                    /* Get corresponding location request */
+                    location_request = amf_find_location_request_by_id(OGS_POINTER_TO_UINT(sbi_xact->user_data));
+                    ogs_assert(location_request);
 
-							/* Get target UE by SUPI */
-							amf_ue = amf_ue_find_by_supi(location_request->supi);
-                            ogs_assert(amf_ue);
 
-                            //TODO: Check SS transaction list: Is there a MO-LR to which we have to respond?!
+                    //TODO: 1. DetermineLocation response auswerten (also nur HTTP 200 (OK))
+                    //TODO: Dann weiter mit: Fallunterscheidung LR Typ: je nach Typ bestimmte Aktionen (z.B. MO-LR => SS Transaktionen);
+                    //TODO: Fuer jeden LR typ dann weiter mit HTTP response code und entsprechend Aktionen ableiten.
+                    //TODO: Im AMF context: Wenn UE context (amf_ue) entfernt wird, auch alle Transaktionen entfernen. D.h. wenn es amf_ue nicht mehr gibt, gibt es für dieses UE auch keine Transaktionen mehr :-)
 
-							/* Remove target location request */
-							ogs_info("[%s] LR response received without additional content. Remove LR with ID=%d.",
-											location_request->supi, location_request->id);
+                    amf_ue = amf_ue_find_by_supi(location_request->supi);
 
-							amf_remove_location_request(location_request);
-                            location_request = 0;
-#if 0
-							/* Temporarily store target LMF NF ID */
-							ogs_sbi_nf_instance_t *lmf = location_request->lmf_nf;
-							ogs_assert(lmf);
+                    //TODO: Continue based on LR type (MO-LR, NI-LR, ...)
+                    switch(location_request->type)
+                    {
+                        case LOCATION_REQUEST_MOBILE_ORIGINATED:
+                            /* Looking for the corresponding SS transaction */
+                            amf_find_ss_transaction_by_supi(location_request->supi, &list);
+                            ogs_list_for_each(&list, transaction) {
+                                ogs_assert(transaction);
 
-							/* Remove LR because if we did not reach @amf_ue->count,
-							   we need a new LR ID to trigger a new LPP session in UE */
-							amf_remove_location_request(location_request);
-							location_request = 0;
+                                if(OGS_POINTER_TO_UINT(transaction->data) == location_request->id)
+                                {
+                                    break;
+                                }
+                            }
 
-							/* RESEARCH ONLY: Repeat determine-location service for target LR up to @AMF_LOCATION_REQUEST_MAX_COUNT times */
-							if(amf_ue->count < AMF_LOCATION_REQUEST_MAX_COUNT)
-							{
-								/* Create a new location request */
-								location_request = amf_create_location_request(amf_ue->supi, lmf, LOCATION_REQUEST_MOBILE_ORIGINATED);
-	                            ogs_assert(location_request);
+                            if(transaction && OGS_POINTER_TO_UINT(transaction->data) != location_request->id)
+                            {
+                                ogs_warn("[%s] SS transaction for location request (LCS ID=%d) was already removed.", location_request->supi, location_request->id);
+                                transaction = NULL;
+                            }
 
-								amf_ue->count++;
-								ogs_info("[%s] Response for location-determination received (count=%d).", amf_ue->supi, amf_ue->count);
+                            /* Processing of DetermineLocation response message */
+                            switch(sbi_message.res_status)
+                            {
+                                /*
+                                 * TS 29.572, 6.1.4.2.2:
+                                 *
+                                 * This case represents the successful retrieval of the
+                                 * location of the UE or successful activation of periodic
+                                 * or triggered location in the UE.
+                                 */
+                                case OGS_SBI_HTTP_STATUS_OK:
+                                    //TODO: continue based on MO-LR request type (location estimate, ...)
+                                    //TODO: Send location estimate to UE, check if GAD shape matches UE support. Falls nicht, error FacilityNotSupported + parameter
+                                    break;
 
-								/* Send determine-location request to target LMF */
-								discovery_option = ogs_sbi_discovery_option_new();
-                				ogs_assert(discovery_option);
-                				ogs_sbi_discovery_option_set_target_nf_instance_id(discovery_option, location_request->lmf_nf->id);
+                                /*
+                                 * TS 29.572, 6.1.4.2.2:
+                                 *
+                                 * This case represents the successful delivery of
+                                 * location assistance data to the UE, during MO-LR
+                                 * requesting for location assistance data for the UE.
+                                 */
+                                case OGS_SBI_HTTP_STATUS_NO_CONTENT:
+                                    if(location_request->molr.arg->molr_Type != SS_LCS_MOLRArg__molr_Type_assistanceData)
+                                    {
+                                        ogs_error("[%s] DetermineLocation response received for a MO-LR that did not request assistance data.", location_request->supi);
+                                        //TODO: Which MO-LR response will we send?
+                                    }
+                                    //TS 38.305, 7.3.3 and TS 24.571, 5.2.2.1 and TS 24.080, p. 42 (lcs-MOLRRes) imply that the lcs-MOLRRes is included but without added fields ("empty"), because all fields are optional... .
+                                    // TS 23.273, 6.2, step 6: If the UE is requesting assistance data, steps 7 - 12 are skipped. So, there is a MO-LR response.
 
-                			    rv = amf_ue_sbi_discover_and_send(OGS_SBI_SERVICE_TYPE_NLMF_LOC, discovery_option, amf_nlmf_build_determine_location_request, amf_ue, 0, (void*)location_request);
-				                ogs_expect(rv == OGS_OK);
-                				ogs_assert(rv != OGS_ERROR);
-							}
-							else
-							{
-								ogs_info("[%s] Maximum LR repetitions reached (%d).", amf_ue->supi, amf_ue->count);
-							}
+                                    //TODO: Send ReturnResult message with "empty" lcs-MOLRRes parameter. + start inactivity timer with count = 0
+                                    break;
 
-#endif
-							break;
+                                default:
+                                    /*
+                                     * If there is an existing SS transaction, we send an error message
+                                     * with positionMethodFailure indicator, as mentioned in TS 24.080, 4.3.2.29:
+                                     *
+                                     * [positionMethodFailure] is returned by the network when the network is unable
+                                     * to obtain any of the location information requested or none of the information
+                                     * obtained satisfies the requested LCS QoS or if requested LCS assistance data
+                                     * could not be transferred.
+                                     */
+                                    if(transaction)
+                                    {
+                                        memset(&params, 0, sizeof(amf_ss_build_param_t));
+                                        params.code = SS_GSMMAPLocalErrorcode_positionMethodFailure;
+                                        params.transaction_id = transaction->transaction_id;
+                                        params.invoke_id = transaction->invoke_id;
 
-						case OGS_SBI_HTTP_STATUS_OK:
-							//TODO: handle LocationDataExt IE in response body
-							ogs_warn("Message body of %s response is currently not handled for HTTP 200.", OGS_SBI_RESOURCE_NAME_DETERMINE_LOCATION);
-							break;
+                                        rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
+                                        ogs_expect(rv == OGS_OK);
+                                        ogs_assert(rv == OGS_OK);
 
-						default:
-	                        ogs_error("%s service operation towards LMF failed (HTTP %d).", OGS_SBI_RESOURCE_NAME_DETERMINE_LOCATION, sbi_message.res_status);
-                        	break;
+                                        /* Start inactivity timer with @count = 1 (because we already sent a RELEASE COMPLETE here) */
+                                        transaction->inactivity.count = 1;
+                                        ogs_timer_start(transaction->inactivity.timer, amf_timer_cfg(AMF_TIMER_SS_INACTIVITY)->duration);
+                                    }
+
+                                    break;
+                            }
+
+                            break;
+
+                        case LOCATION_REQUEST_NETWORK_INDUCED:
+                        case LOCATION_REQUEST_MOBILE_TERMINATED:
+                        default:
+                            ogs_warn("[%s] DetermineLocation response is currently not handled for type %d.",
+                                                    location_request->supi, location_request->type);
+                            break;
                     }
+end:
+                    /* Remove location request */
+                    amf_remove_location_request(location_request);
+
                     break;
 
                 DEFAULT
