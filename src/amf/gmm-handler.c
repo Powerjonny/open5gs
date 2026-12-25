@@ -1182,12 +1182,11 @@ static int gmm_handle_positioning_payload(amf_ue_t *amf_ue,
 	ogs_list_t lcs_up_context_list;
 	ogs_sbi_nf_instance_t *nf = NULL;
 	ogs_sbi_nf_info_t *nf_info = NULL;
-	lcs_up_context_t *ctx = NULL;
+	amf_lcs_up_context_t *ctx = NULL;
 	amf_subscription_t subscription;
 	ogs_pkbuf_t *pkbuf = NULL;
 	amf_location_request_t *location_request = NULL;
 
-	amf_upconfig_params_t upconfig;
 	ogs_sbi_discovery_option_t *discovery_option = NULL;
 
     amf_event_t *e = NULL;
@@ -1307,10 +1306,8 @@ upcfg:
 					ogs_info("[%s] Created new LCS-UP context with ID=%d (LMF=%s)", amf_ue->supi, ctx->id, ctx->lmf_id);
 				}
 
-				/* Build Nlmf_UPConfig message */
-				memset(&upconfig, 0, sizeof(amf_upconfig_params_t));
-				upconfig.ind = OpenAPI_lcs_up_connection_ind_SETUP;
-				upconfig.correlation_id = ctx->id;
+				/* Assign LCS-UP context operation for Nlmf_UPConfig message */
+				ctx->ind = OpenAPI_lcs_up_connection_ind_SETUP;
 
 				/* Set target LMF address to send SBI request correctly */
 				discovery_option = ogs_sbi_discovery_option_new();
@@ -1324,7 +1321,7 @@ upcfg:
 					ogs_warn("[%s] SBI timer for UpConfig request could not be updated.", amf_ue->supi);
 				}
 
-				r = amf_ue_sbi_discover_and_send(OGS_SBI_SERVICE_TYPE_NLMF_LOC, discovery_option, amf_nlmf_build_up_config_request, amf_ue, 0, (void*) &upconfig);
+				r = amf_ue_sbi_discover_and_send(OGS_SBI_SERVICE_TYPE_NLMF_LOC, discovery_option, amf_nlmf_build_up_config_request, amf_ue, 0, OGS_UINT_TO_POINTER(ctx->id));
 
 				if(r != OGS_OK)
 				{

@@ -41,7 +41,11 @@ amf_nlmf_build_determine_location_request(amf_ue_t *amf_ue, void *data)
     ogs_assert(amf_ue);
 	ogs_assert(data);
 
-	location_request = (amf_location_request_t*) data;
+	location_request = amf_find_location_request_by_id(OGS_POINTER_TO_UINT(data));
+    if(!location_request)
+    {
+        return NULL;
+    }
 
     /*
      * Initialize message header with path: /nlmf-loc/v1/determine-location
@@ -441,8 +445,7 @@ ogs_sbi_request_t *amf_nlmf_build_up_config_request(amf_ue_t *amf_ue, void *data
 	ogs_sbi_header_t header;
 	ogs_sbi_server_t *server;
     ogs_sbi_request_t *request = NULL;
-
-	amf_upconfig_params_t *params = NULL;
+    amf_lcs_up_context_t *context = NULL;
 
 	OpenAPI_up_config_t up_cfg;
 
@@ -450,9 +453,9 @@ ogs_sbi_request_t *amf_nlmf_build_up_config_request(amf_ue_t *amf_ue, void *data
 	ogs_assert(amf_ue->supi);
 	ogs_assert(data);
 
-	params = (amf_upconfig_params_t *) data;
-	ogs_assert(params->ind == OpenAPI_lcs_up_connection_ind_TERMINATION || params->ind == OpenAPI_lcs_up_connection_ind_SETUP);
-	ogs_assert(params->correlation_id);
+	context = amf_find_lcs_up_context_by_id(OGS_POINTER_TO_UINT(data));
+    ogs_assert(context);
+	ogs_expect(context->ind == OpenAPI_lcs_up_connection_ind_TERMINATION || context->ind == OpenAPI_lcs_up_connection_ind_SETUP);
 
 	/*
      * Initialize message header with path: /nlmf-loc/v1/configure-up
@@ -487,8 +490,8 @@ ogs_sbi_request_t *amf_nlmf_build_up_config_request(amf_ue_t *amf_ue, void *data
 
 	/* Initialize further IEs */
 	up_cfg.supi = amf_ue->supi;
-	up_cfg.notif_correlation_id = ogs_msprintf("%d", params->correlation_id);
-	up_cfg.lcs_up_connection_ind = params->ind;
+	up_cfg.notif_correlation_id = ogs_msprintf("%d", context->id);
+	up_cfg.lcs_up_connection_ind = context->ind;
 
 	up_cfg.ue_up_pos_caps = OpenAPI_list_create();
 	if(amf_ue->gmm_capability.lcs_upp)
@@ -539,7 +542,7 @@ ogs_sbi_request_t* amf_nlmf_build_up_subscribe_request(amf_ue_t *amf_ue, void *d
     ogs_sbi_server_t *server;
     ogs_sbi_request_t *request = NULL;
 
-    amf_upconfig_params_t *params = NULL;
+    amf_lcs_up_context_t *context = NULL;
 
 	OpenAPI_up_subscription_t subscription;
 
@@ -547,8 +550,8 @@ ogs_sbi_request_t* amf_nlmf_build_up_subscribe_request(amf_ue_t *amf_ue, void *d
     ogs_assert(amf_ue->supi);
     ogs_assert(data);
 
-    params = (amf_upconfig_params_t *) data;
-    ogs_assert(params->correlation_id);
+    context = amf_find_lcs_up_context_by_id(OGS_POINTER_TO_UINT(data));
+    ogs_assert(context);
 
 	/*
      * Initialize message header with path: /nlmf-loc/v1/up-subscriptions
@@ -583,7 +586,7 @@ ogs_sbi_request_t* amf_nlmf_build_up_subscribe_request(amf_ue_t *amf_ue, void *d
 
     /* Initialize further IEs */
     subscription.supi = amf_ue->supi;
-    subscription.notif_correlation_id = ogs_msprintf("%d", params->correlation_id);
+    subscription.notif_correlation_id = ogs_msprintf("%d", context->id);
 
 	/* Build request message */
     request = ogs_sbi_build_request(&message);

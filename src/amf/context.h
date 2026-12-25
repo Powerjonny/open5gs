@@ -55,12 +55,6 @@ typedef enum {
     REGISTRATION_STATUS_UPDATE_NEW_AMF_STATE,
 } amf_ue_context_transfer_state_t;
 
-typedef struct amf_upconfig_params_s {
-	OpenAPI_lcs_up_connection_ind_e ind;	/* operation type */
-	ogs_pool_id_t correlation_id;			/* LCS-UP context ID used as ID for notifications */
-	ogs_sbi_nf_instance_t *lmf;				/* target LMF instance ~> maybe needed later for LCS-UP context transfer */
-} amf_upconfig_params_t;
-
 typedef struct amf_subscription_s {
 	ogs_lnode_t lnode;
 
@@ -75,8 +69,22 @@ typedef struct amf_subscription_s {
 	ogs_sbi_client_t *client[2];    	/* client for callback: [0] == N1, [1] == N2 if present */
 } amf_subscription_t;
 
+/* SS transaction */
+typedef struct amf_ss_transaction_s
+{
+    ogs_lnode_t lnode;
+    ogs_pool_id_t id;                   /* internal ID */
+
+    char *supi;                         /* SUPI of corresponding UE */
+    uint8_t transaction_id;             /* Transaction ID */
+    long invoke_id;                     /* Invoke ID of current operation */
+    long operation_code;                /* Operation code */
+
+    void *data;                         /* generic data depending on operation */
+} amf_ss_transaction_t;
+
 /* LCS-UP context for connection monitoring */
-typedef struct lcs_up_context_s
+typedef struct amf_lcs_up_context_s
 {
 	ogs_lnode_t lnode;
 
@@ -86,7 +94,8 @@ typedef struct lcs_up_context_s
 	char *lmf_id;							/* Assigned LMF instance ID */
 
 	OpenAPI_up_connection_status_e status;	/* LCS-UP connection status */
-} lcs_up_context_t;
+    OpenAPI_lcs_up_connection_ind_e ind;    /* Operation type (setup, modification, termination); used for build functions only */
+} amf_lcs_up_context_t;
 
 /* Location Request (LR) types (TS 23.273, 4.1a) */
 typedef enum {
@@ -194,6 +203,7 @@ typedef struct amf_context_s {
 
 	ogs_list_t lcs_up_context_list; /* LCS-UP context list */
 	ogs_list_t location_request_list; /* location request list */
+    ogs_list_t ss_transaction_list; /* Supplementary Service transactions */
 } amf_context_t;
 
 typedef struct amf_gnb_s {
@@ -1189,12 +1199,12 @@ amf_m_tmsi_t *amf_m_tmsi_alloc(void);
 int amf_m_tmsi_free(amf_m_tmsi_t *tmsi);
 
 /* LCS-UP context management */
-lcs_up_context_t* amf_create_lcs_up_context(const char *supi, ogs_sbi_nf_instance_t *lmf);
-void amf_remove_lcs_up_context(lcs_up_context_t *ctx);
+amf_lcs_up_context_t* amf_create_lcs_up_context(const char *supi, ogs_sbi_nf_instance_t *lmf);
+void amf_remove_lcs_up_context(amf_lcs_up_context_t *ctx);
 void amf_remove_lcs_up_context_by_nfid(const char *id);
-lcs_up_context_t* amf_find_lcs_up_context_by_id(ogs_pool_id_t id);
+amf_lcs_up_context_t* amf_find_lcs_up_context_by_id(ogs_pool_id_t id);
 int amf_find_lcs_up_context_by_supi(const char *supi, ogs_list_t *ctx_list);
-lcs_up_context_t* amf_find_lcs_up_context_by_supi_nfid(const char *supi, const char *lmf_id);
+amf_lcs_up_context_t* amf_find_lcs_up_context_by_supi_nfid(const char *supi, const char *lmf_id);
 
 /* Location Request management */
 amf_location_request_t* amf_create_location_request(const char *supi, ogs_sbi_nf_instance_t *lmf, ogs_location_request_type_t type, void *data);

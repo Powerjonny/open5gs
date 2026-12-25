@@ -42,13 +42,12 @@ int amf_namf_comm_handle_n1_n2_positioning_payload(
     char *supi = NULL;
 
 	uint8_t type = 0;
-	lcs_up_context_t *lcs_up_context = NULL;
+	amf_lcs_up_context_t *lcs_up_context = NULL;
 	amf_location_request_t *location_request = NULL;
 
     ogs_sbi_message_t sendmsg;
     ogs_sbi_response_t *response = NULL;
 
-	amf_upconfig_params_t upconfig;
     ogs_sbi_discovery_option_t *discovery_option = NULL;
 
 	ogs_nas_additional_information_t routing;
@@ -265,16 +264,13 @@ int amf_namf_comm_handle_n1_n2_positioning_payload(
                 return OGS_OK;
 			}
 
-			/* Invoke UPSubscribe towards target LMF to get updates of LCS-UP connection status (TS 23.273, 6.18.1, step 2). */
-			memset(&upconfig, 0, sizeof(amf_upconfig_params_t));
-            upconfig.correlation_id = lcs_up_context->id;
-
             /* Set target LMF address to send SBI request correctly */
             discovery_option = ogs_sbi_discovery_option_new();
             ogs_assert(discovery_option);
             ogs_sbi_discovery_option_set_target_nf_instance_id(discovery_option, lcs_up_context->lmf_id);
 
-            rv = amf_ue_sbi_discover_and_send(OGS_SBI_SERVICE_TYPE_NLMF_LOC, discovery_option, amf_nlmf_build_up_subscribe_request, amf_ue, 0, (void*) &upconfig);
+            /* Invoke UPSubscribe towards target LMF to get updates of LCS-UP connection status (TS 23.273, 6.18.1, step 2). */
+            rv = amf_ue_sbi_discover_and_send(OGS_SBI_SERVICE_TYPE_NLMF_LOC, discovery_option, amf_nlmf_build_up_subscribe_request, amf_ue, 0, OGS_UINT_TO_POINTER(lcs_up_context->id));
 
             if(rv != OGS_OK)
             {
@@ -2309,7 +2305,7 @@ int amf_namf_comm_handle_registration_status_update_response(
 int amf_namf_comm_handle_up_notify(
         ogs_sbi_stream_t *stream, ogs_sbi_message_t *recvmsg)
 {
-	lcs_up_context_t *ctx = NULL;
+	amf_lcs_up_context_t *ctx = NULL;
 	ogs_sbi_message_t message;
 	ogs_sbi_response_t *response = NULL;
 

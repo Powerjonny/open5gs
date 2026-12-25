@@ -90,7 +90,17 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                 break;
             }
 
-            /* Handle LCS message as part of Supplementary Services (SS) */
+            /*
+             * Handle LCS message as part of Supplementary Services (SS):
+             *
+             * TS 24.010, 2.2.5.1:
+             *
+             * The MS or the network starts the transaction by transferring a REGISTER message across the radio interface.
+             * This transaction is identified by the transaction identifier associated with the REGISTER message, and the
+             * Invoke identifier present in the component part of the Facility information element. Following the REGISTER
+             * message one or more FACILITY messages may be transmitted, all of them related by the use of the same transaction
+             * identifier. If the transaction is no longer used, it shall be released by sending a RELEASE COMPLETE message.
+             */
             switch(message.header.message_type)
             {
                 case SS_MESSAGE_TYPE_PS_FACILITY:
@@ -119,14 +129,24 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                     }
 
                     /* Handle included Invoke component */
-                    amf_lcs_handle_invoke_component(amf_ue, message.components[0].choice.invoke, message.header.transaction_identifier);
+                    rv = amf_lcs_handle_invoke_component(amf_ue, message.components[0].choice.invoke, message.header.transaction_identifier);
+                    if(rv == OGS_OK)
+                    {
+                        //TODO: SS-Transaktion zum UE-Kontext hinzufügen (Liste mit TID, aktuelle Invoke ID, OP-Code der Invoke-Komponente
+                        //TODO: Funktion zur Suche eines LR via Transaktions-ID entfernen, genauso die Suchfunktion für die LR via Invoke-ID
+                        //TODO: Stattdessen: Eine Suchfunktion, um auf Basis einer TID die aktuelle SS-Transaktion zu finden und ggf. einen Abgleich mit der letzten Invoke ID zu machen.
+                        //TODO: Wenn doppelte Invoke ID, dann Reject mit duplicated Invoke ID an UE senden!
+                    }
+
                     break;
 
                 case SS_MESSAGE_TYPE_PS_RELEASE_COMPLETE:
                     ogs_warn("[%s] RELEASE COMPLETE message is currently not handled.", amf_ue->supi);
                     //TODO: mark LR as released if present => remove it, if DetermineLocation response is received.
                     //TODO: If the REGISTER message had an error (not the component), we did not send an error message. Therefore it could be
-                    //      that there is no LR for the Transaction ID. In this case, we give a warning as debug output.
+                    //      that there is no LR for the Transaction ID. In this case, we give a warning as debug output. => TS 24.010, 3.7.3a): If a RELEASE COMPLETE message is received specifying a transaction identifier that is not recognised as
+                    //      relating to a call independent SS transaction that is in progress then the message shall be ignored. 
+                    //TODO: implement a internal list in AMF context that stores ongoing SS transactions (just transaction ID, and procedure type (e.g. MO-LR))
                     break;
 
                 default:

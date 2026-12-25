@@ -31,8 +31,9 @@ static OGS_POOL(amf_sess_pool, amf_sess_t);
 
 static OGS_POOL(m_tmsi_pool, amf_m_tmsi_t);
 
-static OGS_POOL(amf_lcs_up_context_pool, lcs_up_context_t);
+static OGS_POOL(amf_lcs_up_context_pool, amf_lcs_up_context_t);
 static OGS_POOL(amf_location_request_pool, amf_location_request_t);
+static OGS_POOL(amf_ss_transaction_pool, amf_ss_transaction_t);
 
 static int context_initialized = 0;
 
@@ -63,6 +64,7 @@ void amf_context_init(void)
     ogs_list_init(&self.ngap_list6);
 	ogs_list_init(&self.lcs_up_context_list);
 	ogs_list_init(&self.location_request_list);
+    ogs_list_init(&self.ss_transaction_list);
 
     /* Allocate TWICE the pool to check if maximum number of gNBs is reached */
     ogs_pool_init(&amf_gnb_pool, ogs_global_conf()->max.peer*2);
@@ -72,6 +74,7 @@ void amf_context_init(void)
 
 	ogs_pool_init(&amf_lcs_up_context_pool, ogs_global_conf()->max.ue);
 	ogs_pool_init(&amf_location_request_pool, ogs_global_conf()->max.ue);
+    ogs_pool_init(&amf_ss_transaction_pool, ogs_global_conf()->max.ue*7); // due to transaction ID (see TS 24.007, Table 11.3)
 
     /* Increase size of TMSI pool (#1827) */
     ogs_pool_init(&m_tmsi_pool, ogs_global_conf()->max.ue*2);
@@ -99,7 +102,7 @@ void amf_context_init(void)
 
 void amf_context_final(void)
 {
-	lcs_up_context_t *lcs_up_context = NULL;
+	amf_lcs_up_context_t *lcs_up_context = NULL;
 
     ogs_assert(context_initialized == 1);
 
@@ -136,6 +139,7 @@ void amf_context_final(void)
     ogs_pool_final(&amf_gnb_pool);
 	ogs_pool_final(&amf_lcs_up_context_pool);
     ogs_pool_final(&amf_location_request_pool);
+    ogs_pool_final(&amf_ss_transaction_pool);
 
     context_initialized = 0;
 }
@@ -3190,9 +3194,9 @@ void amf_ue_save_to_release_session_list(amf_ue_t *amf_ue)
     }
 }
 
-lcs_up_context_t* amf_create_lcs_up_context(const char *supi, ogs_sbi_nf_instance_t *lmf)
+amf_lcs_up_context_t* amf_create_lcs_up_context(const char *supi, ogs_sbi_nf_instance_t *lmf)
 {
-	lcs_up_context_t *ctx = NULL;
+	amf_lcs_up_context_t *ctx = NULL;
 
     ogs_assert(supi);
 	ogs_assert(lmf);
@@ -3209,7 +3213,7 @@ lcs_up_context_t* amf_create_lcs_up_context(const char *supi, ogs_sbi_nf_instanc
     /* Allocate a new LCS-UP context */
     ogs_pool_alloc(&amf_lcs_up_context_pool, &ctx);
     ogs_assert(ctx);
-    memset(ctx, 0, sizeof(lcs_up_context_t));
+    memset(ctx, 0, sizeof(amf_lcs_up_context_t));
 
     ctx->id = ogs_pool_index(&amf_lcs_up_context_pool, ctx);
     ogs_assert(ctx->id > 0 && ctx->id <= ogs_global_conf()->max.ue);
@@ -3227,7 +3231,7 @@ lcs_up_context_t* amf_create_lcs_up_context(const char *supi, ogs_sbi_nf_instanc
 
 }
 
-void amf_remove_lcs_up_context(lcs_up_context_t *ctx)
+void amf_remove_lcs_up_context(amf_lcs_up_context_t *ctx)
 {
 	ogs_assert(ctx);
 
@@ -3245,7 +3249,7 @@ void amf_remove_lcs_up_context(lcs_up_context_t *ctx)
 
 void amf_remove_lcs_up_context_by_nfid(const char *id)
 {
-	lcs_up_context_t *ctx = NULL;
+	amf_lcs_up_context_t *ctx = NULL;
 
 	ogs_assert(id);
 
@@ -3263,19 +3267,19 @@ void amf_remove_lcs_up_context_by_nfid(const char *id)
 
 }
 
-lcs_up_context_t* amf_find_lcs_up_context_by_id(ogs_pool_id_t id)
+amf_lcs_up_context_t* amf_find_lcs_up_context_by_id(ogs_pool_id_t id)
 {
-    lcs_up_context_t *ctx = NULL;
+    amf_lcs_up_context_t *ctx = NULL;
 
     ctx = ogs_pool_find(&amf_lcs_up_context_pool, id);
 
     return ctx;
 }
 
-lcs_up_context_t*
+amf_lcs_up_context_t*
 amf_find_lcs_up_context_by_supi_nfid(const char *supi, const char *lmf_id)
 {
-	lcs_up_context_t *ctx = NULL;
+	amf_lcs_up_context_t *ctx = NULL;
 
 	ogs_assert(supi);
 	ogs_assert(lmf_id);
@@ -3298,7 +3302,7 @@ amf_find_lcs_up_context_by_supi_nfid(const char *supi, const char *lmf_id)
 int amf_find_lcs_up_context_by_supi(const char *supi, ogs_list_t *ctx_list)
 {
 	int num = 0;
-	lcs_up_context_t *ctx = NULL;
+	amf_lcs_up_context_t *ctx = NULL;
 
 	ogs_assert(supi);
 

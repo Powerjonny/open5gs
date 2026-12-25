@@ -82,7 +82,7 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
     ogs_sbi_message_t sbi_message;
 
 	amf_location_request_t *location_request = NULL;
-	//lcs_up_context_t *lcsup_context = NULL;
+	amf_lcs_up_context_t *up_context = NULL;
 
     OpenAPI_nf_type_e requester_nf_type = OpenAPI_nf_type_NULL;
     ogs_sbi_discovery_option_t *discovery_option = NULL;
@@ -384,30 +384,35 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
 			SWITCH(sbi_message.h.resource.component[0])
 			/* /configure-up service response */
 			CASE(OGS_SBI_RESOURCE_NAME_CONFIGURE_UP)
+                /* Get SBI transaction */
+                sbi_xact_id = OGS_POINTER_TO_UINT(e->h.sbi.data);
+                ogs_assert(sbi_xact_id >= OGS_MIN_POOL_ID &&
+                        sbi_xact_id <= OGS_MAX_POOL_ID);
+
+                sbi_xact = ogs_sbi_xact_find_by_id(sbi_xact_id);
+                if (!sbi_xact) {
+                    ogs_error("SBI transaction has already been removed [%d]", sbi_xact_id);
+                    break;
+                }
+
                 SWITCH(sbi_message.h.method)
                 CASE(OGS_SBI_HTTP_METHOD_POST)
-					if (sbi_message.res_status != OGS_SBI_HTTP_STATUS_NO_CONTENT)
+                    /* Get corresponding LCS-UP context */
+                    up_context = amf_find_lcs_up_context_by_id(OGS_POINTER_TO_UINT(sbi_xact->user_data));
+                    ogs_assert(up_context);
+
+					if(sbi_message.res_status != OGS_SBI_HTTP_STATUS_NO_CONTENT)
 					{
-						ogs_error("%s service operation towards LMF failed (HTTP %d).", OGS_SBI_RESOURCE_NAME_CONFIGURE_UP, sbi_message.res_status);
-						//TODO: Check corresponding request message and remove LCS-UP context! => ogs_sbi_parse_request() + ogs_sbi_message_free()
+						ogs_error("[%s] UpConfig operation towards LMF failed (HTTP %d). Remove LCS-UP context (ID=%d).",
+                                                                up_context->supi, sbi_message.res_status, up_context->id);
+						amf_remove_lcs_up_context(up_context);
+                        up_context = NULL;
 					}
                     break;
 
                 DEFAULT
                     ogs_error("Invalid HTTP method [%s]", sbi_message.h.method);
                 END
-
-				/* Remove SBI transaction */
-				sbi_xact_id = OGS_POINTER_TO_UINT(e->h.sbi.data);
-                ogs_assert(sbi_xact_id >= OGS_MIN_POOL_ID &&
-                        sbi_xact_id <= OGS_MAX_POOL_ID);
-
-                sbi_xact = ogs_sbi_xact_find_by_id(sbi_xact_id);
-                if (!sbi_xact) {
-                    ogs_error("SBI transaction has already been removed [%d]",
-                            sbi_xact_id);
-                    break;
-                }
 
 				ogs_sbi_xact_remove(sbi_xact);
                 break;
@@ -425,14 +430,17 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
                     break;
                 }
 
-				//TODO: Get SUPI from request message body, find corresponding LCS-UP context and remove it, if subscription failed.
+                /* Get corresponding LCS-UP context */
+                up_context = amf_find_lcs_up_context_by_id(OGS_POINTER_TO_UINT(sbi_xact->user_data));
+                ogs_assert(up_context);
 
 				SWITCH(sbi_message.h.method)
 	            CASE(OGS_SBI_HTTP_METHOD_POST)
                     if (sbi_message.res_status != OGS_SBI_HTTP_STATUS_CREATED)
                     {
-                        ogs_error("Subscription for LCS-UP connection status notifications failed.");
-						//TODO: amf_remove_lcs_up_context(lcsup_context);
+                        ogs_error("[%s] UpSubscribe operation towards LMF failed (HTTP %d). Remove LCS-UP context (ID=%d).",
+                                                                  up_context->supi, sbi_message.res_status, up_context->id);
+						amf_remove_lcs_up_context(up_context);
                     }
                     break;
 
@@ -472,13 +480,15 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
 						 * requesting for location assistance data for the UE.
 						 */
 						case OGS_SBI_HTTP_STATUS_NO_CONTENT:
-							location_request = (amf_location_request_t*) sbi_xact->user_data;
+							location_request = amf_find_location_request_by_id(OGS_POINTER_TO_UINT(sbi_xact->user_data));
 							sbi_xact->user_data = 0;
 							ogs_assert(location_request);
 
 							/* Get target UE by SUPI */
 							amf_ue = amf_ue_find_by_supi(location_request->supi);
                             ogs_assert(amf_ue);
+
+                            //TODO: Check SS transaction list: Is there a MO-LR to which we have to respond?!
 
 							/* Remove target location request */
 							ogs_info("[%s] LR response received without additional content. Remove LR with ID=%d.",

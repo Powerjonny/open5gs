@@ -21,7 +21,7 @@
 #include "lcs-handler.h"
 #include "lcs-path.h"
 
-void
+int
 amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t transaction_id)
 {
     int rv;
@@ -54,7 +54,8 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
         rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_reject, &params);
         ogs_expect(rv == OGS_OK);
         ogs_assert(rv == OGS_OK);
-        return;
+
+        return OGS_ERROR;
     }
 
     switch(invoke->opCode.choice.localValue)
@@ -67,7 +68,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
             if(amf_find_location_request_by_transaction_id(amf_ue->supi, transaction_id) != NULL)
             {
                 ogs_error("[%s] MO-LR rejected due to duplicated transaction ID (%d).", amf_ue->supi, transaction_id);
-                break;
+                goto err;
             }
 
             /* Wrap a pkbuf around the included invoke parameter */
@@ -75,7 +76,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
             {
                 ogs_error("[%s] MO-LR does not contain any parameter(s).", amf_ue->supi);
                 //TODO: Send SS reject message with invoke problem mistyped parameter
-                break;
+                goto err;
             }
 
             /* Allocate pkbuf structure */
@@ -91,7 +92,8 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
                 rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
                 ogs_expect(rv == OGS_OK);
                 ogs_assert(rv == OGS_OK);
-                break;
+
+                goto err;
             }
             ogs_pkbuf_put(pkbuf, invoke->invokeparameter->size);
             memcpy(pkbuf->data, invoke->invokeparameter->buf, invoke->invokeparameter->size);
@@ -113,7 +115,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
                 ogs_expect(rv == OGS_OK);
                 ogs_assert(rv == OGS_OK);
 
-                break;
+                goto err;
             }
 
             if(pkbuf->len)
@@ -139,7 +141,8 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
                     {
                         ogs_error("[%s] LCS QoS and/or location type is missing in MO-LR.", amf_ue->supi);
                         //TODO: SS reject with mistyped parameter
-                        break;
+
+                        goto err;
                     }
 
                     /*
@@ -156,7 +159,8 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
                         //TODO: implement forwarding to an LCS client via GMLC
                         ogs_error("[%s] Forwarding of the UE's location to an LCS client or AF is currently not implemented.", amf_ue->supi);
                         //TODO: send error message back to UE (reject with mistyped parameter)
-                        break;
+
+                        goto err;
                     }
 
                     /*
@@ -193,7 +197,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
                         ogs_expect(rv == OGS_OK);
                         ogs_assert(rv == OGS_OK);
 
-                        break;
+                        goto err;
                     }
 
                     /*
@@ -207,7 +211,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
                         ogs_error("[%s] Requested MO-LR service (own location%s is not allowed.",
                                    amf_ue->supi, (molr->lcsClientExternalID) ? ", transfer to LCS client)" : ")");
                         //TODO: Send error message back to UE
-                        break;
+                        goto err;
                     }
 
                     /*
@@ -288,7 +292,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
                     ogs_assert(discovery_option);
                     ogs_sbi_discovery_option_set_target_nf_instance_id(discovery_option, location_request->lmf_id);
 
-                    rv = amf_ue_sbi_discover_and_send(OGS_SBI_SERVICE_TYPE_NLMF_LOC, discovery_option, amf_nlmf_build_determine_location_request, amf_ue, 0, (void*)location_request);
+                    rv = amf_ue_sbi_discover_and_send(OGS_SBI_SERVICE_TYPE_NLMF_LOC, discovery_option, amf_nlmf_build_determine_location_request, amf_ue, 0, OGS_UINT_TO_POINTER(location_request->id));
                     ogs_expect(rv == OGS_OK);
                     ogs_assert(rv != OGS_ERROR);
 
@@ -325,4 +329,26 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
         default:
             ogs_warn("[%s] REGISTER(invoke) message (OPERATION=%ld) is currently not supported.", amf_ue->supi, invoke->opCode.choice.localValue);
     }
+
+    return OGS_OK;
+
+err:
+    /* Free allocated resources */
+    if(molr)
+    {
+        ogs_asn_free(&asn_DEF_SS_LCS_MOLRArg, (void*) molr);
+        ogs_free(molr);
+    }
+
+    if(gmlc_id)
+    {
+        ogs_free(gmlc_id);
+    }
+
+    if(pkbuf)
+    {
+        ogs_pkbuf_free(pkbuf);
+    }
+
+    return OGS_ERROR;
 }
