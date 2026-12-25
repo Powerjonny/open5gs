@@ -27,6 +27,7 @@ extern "C" {
 #endif
 
 int lmf_handle_provide_capabilities_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request);
+int lmf_handle_provide_location_information_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request);
 
 #ifdef __cplusplus
 }

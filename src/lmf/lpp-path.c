@@ -75,6 +75,7 @@ send:
  *
  * @context: corresponding LCS-UP context
  * @pkbuf: encoded LPP message to be transmitted
+ * @lcs_id: LCS correlation identifier (used in Session Identity IE)
  *
  * return: OGS_OK on success, OGS_ERROR otherwise
  */

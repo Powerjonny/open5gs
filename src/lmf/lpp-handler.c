@@ -50,3 +50,14 @@ lmf_handle_provide_capabilities_message(ogs_lpp_message_t *message, lmf_location
 
 	return OGS_OK;
 }
+
+int
+lmf_handle_provide_location_information_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request)
+{
+    ogs_assert(message);
+    ogs_assert(location_request);
+
+    //TODO
+
+    return OGS_OK;
+}

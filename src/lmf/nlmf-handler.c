@@ -29,6 +29,7 @@ int lmf_nlmf_handle_determine_location(
 	lmf_event_t *e = NULL;
     lmf_location_request_t *location_request = NULL;
 	lmf_lcs_up_server_t *lcsup_server = NULL;
+    lmf_lcs_up_context_t *up_context = NULL;
 	ogs_pkbuf_t *pkbuf = NULL;
     OpenAPI_input_data_t *input_data = NULL;
     OpenAPI_ref_to_binary_data_t *payload = NULL;
@@ -224,13 +225,19 @@ int lmf_nlmf_handle_determine_location(
 	if(location_request->ue_lcs_cap.lcsupp && lcsup_server->initialized)
 	{
 		/* Create a LCS-UP context if it does not exist */
-        if((location_request->upp.ctx = lmf_find_lcs_up_context_by_supi(location_request->supi)) == NULL)
+        if((up_context = lmf_find_lcs_up_context_by_supi(location_request->supi)) == NULL)
         {
             /* The connection establishment procedure is triggered later - if needed. */
-        	location_request->upp.ctx = lmf_create_lcs_up_context(location_request->supi, location_request->ue_lcs_cap.lpp, location_request->ue_lcs_cap.mlcs_up);
-            ogs_assert(location_request->upp.ctx);
+        	up_context = lmf_create_lcs_up_context(location_request->supi, location_request->ue_lcs_cap.lpp, location_request->ue_lcs_cap.mlcs_up);
+            ogs_assert(up_context);
 
-            ogs_info("[%s] Created a new LCS-UP context with ID=%d", location_request->supi, location_request->upp.ctx->id);
+            ogs_info("[%s] Created a new LCS-UP context with ID=%d", location_request->supi, up_context->id);
+        }
+
+        /* Otherwise, we update the LCS-UP context */
+        else
+        {
+            up_context->ue_cap.lpp = location_request->ue_lcs_cap.lpp;
         }
 	}
 
@@ -349,7 +356,7 @@ int lmf_nlmf_handle_upconfig(ogs_sbi_stream_t *stream, ogs_sbi_message_t *recvms
 			if(ctx)
 			{
 				/*
-				 * TS 24.572, 6.2.1.1.6:
+				 * TS 24.572, 6.2.1.1.6c:
 				 *
 				 * If the LMF receives a USER PLANE CONNECTION ESTABLISHMENT REQUEST message during the
 				 * network initiated user plane connection establishment procedure, the LMF shall ignore the USER PLANE
@@ -360,6 +367,7 @@ int lmf_nlmf_handle_upconfig(ogs_sbi_stream_t *stream, ogs_sbi_message_t *recvms
 				{
 					ogs_warn("[%s] CONNECTION ESTABLISHMENT REQUEST message is ignored due to an ongoing connection establishment procedure.", ctx->supi);
 
+                    //TODO: We have to store the stream ID (because sending response is scheduled after successful LCS-UP connection establishment.
 					ogs_sbi_message_t sendmsg;
 	                ogs_sbi_response_t *response = NULL;
 

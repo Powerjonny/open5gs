@@ -506,19 +506,21 @@ lmf_location_request_t *lmf_location_request_try_find_by_id(ogs_pool_id_t id)
     return lmf_location_request_lookup(id);
 }
 
-lmf_location_request_t *lmf_location_request_find_by_supi(const char *supi)
+void lmf_location_request_find_by_supi(const char *supi, ogs_list_t *list)
 {
     lmf_location_request_t *location_request = NULL;
 
     ogs_assert(supi);
+    ogs_assert(list);
 
     ogs_list_for_each(&self.location_request_list, location_request) {
         if (location_request->supi &&
             strcmp(location_request->supi, supi) == 0)
-            return location_request;
+        {
+            /* Adding location request to @list */
+            ogs_list_add(list, location_request);
+        }
     }
-
-    return NULL;
 }
 
 lmf_location_request_t *lmf_location_request_find_by_lcs_id(ogs_pool_id_t id)
@@ -638,7 +640,6 @@ lmf_lcs_up_context_t* lmf_create_lcs_up_context(const char *supi, bool lpp, bool
 	if(ctx->terminate)
 	{
 		ogs_error("[%s] LCS-UP context's state machine could not be initialized.", supi);
-        lmf_remove_lcs_up_context_from_location_request(ctx->supi);
 		lmf_remove_lcs_up_context(ctx);
 		ctx = NULL;
 	}
@@ -646,26 +647,12 @@ lmf_lcs_up_context_t* lmf_create_lcs_up_context(const char *supi, bool lpp, bool
 	return ctx;
 }
 
-void lmf_remove_lcs_up_context_from_location_request(const char *supi)
-{
-    lmf_location_request_t *location_request = NULL;
-
-    ogs_assert(supi);
-
-    ogs_list_for_each(&self.location_request_list, location_request) {
-        /* Remove LCS-UP context reference */
-        if (strcmp(location_request->supi, supi) == 0)
-        {
-            location_request->upp.ctx = NULL;
-        }
-    }
-}
-
 /* NOTE: This functions should be called when the state machine receives
  * its termination event via ogs_fsm_fini(&ctx->sm,...). */
 void lmf_remove_lcs_up_context(lmf_lcs_up_context_t *ctx)
 {
-	lmf_location_request_t *lr = NULL;
+	lmf_location_request_t *location_request = NULL;
+    ogs_list_t list;
 
 	ogs_assert(ctx);
 
@@ -679,17 +666,20 @@ void lmf_remove_lcs_up_context(lmf_lcs_up_context_t *ctx)
 	ogs_timer_delete(ctx->t5015.timer);
 	ogs_timer_delete(ctx->inactivity.timer);
 
-	/* Remove reference on LR, if available */
-	if((lr = lmf_location_request_find_by_supi(ctx->supi)) != NULL)
-	{
-		lr->upp.ctx = NULL;
-	}
+	/*
+     * Looking for location requests of this UE:
+     *
+     * If there is a location request that currently uses the user plane
+     * for data exchange, we have to switch back to control plane.
+     */
+    ogs_list_init(&list);
+    lmf_location_request_find_by_supi(ctx->supi, &list);
+    ogs_list_for_each(&list, location_request) {
+        LMF_LR_SWITCH_TO_CP(location_request);
+    }
 
 	/* Close TLS connection if present */
 	lmf_lcs_up_context_terminate_tls(ctx);
-
-    /* Remove context references from corresponding location requests */
-    lmf_remove_lcs_up_context_from_location_request(ctx->supi);
 
 	/* Free allocated memory */
 	if(ctx->supi)

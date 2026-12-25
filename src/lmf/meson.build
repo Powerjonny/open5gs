@@ -24,6 +24,8 @@ liblmf_sources = files('''
     sbi-path.c
     pos-method.c
 
+    methods/nr_ecid.c
+
     nnrf-handler.c
     nrppa-build.c
     nlmf-handler.c

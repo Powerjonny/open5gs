@@ -50,6 +50,7 @@ typedef struct lmf_pos_method_entry_s
     OpenAPI_location_qo_s_t qos;
     //TODO: values for QoS could also be interesting to make the decision easier for a certain method.
     OpenAPI_geographic_area_t* (*estimate)(lmf_location_request_t*);
+    //TODO: second function pointer for processing assistance data requests
 } lmf_pos_method_entry_t;
 
 #define POS_METHOD_DESC_ENTRY_MAX 8
@@ -64,7 +65,7 @@ lmf_pos_method_desc_t* lmf_get_positioning_methods_by_id(lmf_pos_method_t, lmf_p
 const char* lmf_get_positioning_method_name(lmf_pos_method_t);
 const char* lmf_get_positioning_mode_name(lmf_pos_mode_t);
 
-/* -- HERE: ADDING PROTOTYPES OF ESTIMATE FUNCTIONS DEFINED IN /methods -- */
-
+/* -- HERE: ADDING PROTOTYPES OF POSITIONING METHODS DEFINED IN /methods -- */
+OpenAPI_geographic_area_t* fp_nr_ecid(lmf_location_request_t*);
 
 #endif /* LMF_POS_METHOD_H */

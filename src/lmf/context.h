@@ -210,12 +210,6 @@ typedef struct lmf_location_request_s {
 		bool user_plane;									/* true, if LPP messages are exchanged over user plane */
 	} lpp;
 
-	/* UPP context */
-	struct
-	{
-		lmf_lcs_up_context_t *ctx; 		  /* LCS-UP context (reference to @context.lcs_up_context_list) */
-	} upp;
-
     OpenAPI_geographic_area_t *location;  /* If initialized, it contains the calculated position of the UE */
 
     /* Callback */
@@ -247,11 +241,11 @@ typedef struct lmf_location_request_s {
 } lmf_location_request_t;
 
 /* Data plane switch for LPP transmissions (default: control plane) */
-#define LMF_LR_SWITCH_TO_UP(lR) { \
-	if((lR)->upp.ctx && (lR)->upp.ctx->status == OpenAPI_up_connection_status_ESTABLISHED) \
+#define LMF_LR_SWITCH_TO_UP(cTX, lR) { \
+	if((cTX)->status == OpenAPI_up_connection_status_ESTABLISHED) \
 	{ \
 		(lR)->lpp.user_plane = true; \
-		ogs_info("[%s] Switched to user plane for LPP message exchange (LR ID=%d).", (lR)->supi, (lR)->correlation_id); \
+		ogs_warn("[%s] Data Plane Switch: CP => UP (LCS ID=%d).", (lR)->supi, (lR)->correlation_id); \
 	} \
 }
 
@@ -259,6 +253,7 @@ typedef struct lmf_location_request_s {
 	if((lR)->lpp.user_plane) \
 	{ \
 		(lR)->lpp.user_plane = false; \
+        ogs_warn("[%s] Data Plane Switch: UP => CP (LCS ID=%d).", (lR)->supi, (lR)->correlation_id); \
 	} \
 }
 
@@ -291,15 +286,14 @@ void lmf_location_request_remove(lmf_location_request_t *location_request);
 void lmf_location_request_remove_all(void);
 void lmf_location_request_cancel(lmf_location_request_t *location_request, const char *message, int result_code, const char *cause);
 
-lmf_location_request_t *lmf_location_request_find_by_id(ogs_pool_id_t id);
-lmf_location_request_t *lmf_location_request_try_find_by_id(ogs_pool_id_t id);
-lmf_location_request_t *lmf_location_request_find_by_supi(const char *supi);
-lmf_location_request_t *lmf_location_request_find_by_lcs_id(ogs_pool_id_t id);
+lmf_location_request_t* lmf_location_request_find_by_id(ogs_pool_id_t id);
+lmf_location_request_t* lmf_location_request_try_find_by_id(ogs_pool_id_t id);
+void lmf_location_request_find_by_supi(const char *supi, ogs_list_t *list);
+lmf_location_request_t* lmf_location_request_find_by_lcs_id(ogs_pool_id_t id);
 
 /* LCS-UP context management */
 lmf_lcs_up_context_t* lmf_create_lcs_up_context(const char *supi, bool lpp, bool mlcs_up);
 void lmf_remove_lcs_up_context(lmf_lcs_up_context_t *ctx);
-void lmf_remove_lcs_up_context_from_location_request(const char *supi);
 
 lmf_lcs_up_context_t* lmf_find_lcs_up_context_by_id(ogs_pool_id_t id);
 lmf_lcs_up_context_t* lmf_find_lcs_up_context_by_supi(const char *supi);

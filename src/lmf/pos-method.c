@@ -34,7 +34,10 @@ static lmf_pos_method_desc_t pos_method_table[POS_METHOD_MAX][POS_MODE_MAX] = {
     [POS_METHOD_SENSOR][POS_MODE_UE_BASED] = {},
 
     /* NR E-CID positioning (TS 38.305, 8.9) */
-    [POS_METHOD_NR_ECID][POS_MODE_UE_ASSISTED] = {},
+    [POS_METHOD_NR_ECID][POS_MODE_UE_ASSISTED] = {.num = 1, .list = {
+            {.name = "NR E-CID Fingerprinting", .result_shape = OpenAPI_supported_gad_shapes_POINT,
+             .qos = {.response_time = OpenAPI_response_time_LOW_DELAY}, .estimate = fp_nr_ecid},
+    }},
     [POS_METHOD_NR_ECID][POS_MODE_NETWORK_BASED] = {},
 
     /* Combination of multiple approaches */

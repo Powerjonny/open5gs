@@ -201,6 +201,7 @@ void lpp_state_idle(ogs_fsm_t *s, lmf_event_t *e)
 	int rv, i;
 	bool is_cp = false, is_ack = false; //@is_ack: true, if the LPP response message is just an acknowledgement...
 	lmf_location_request_t *location_request = NULL;
+    lmf_lcs_up_context_t *up_context = NULL;
 
 	ogs_lpp_message_t message, lpp_molr[3];
 
@@ -250,6 +251,11 @@ start:
                         break;
 
                     case LPP_LPP_MessageBody__c1_PR_provideLocationInformation:
+                        rv = lmf_handle_provide_location_information_message(lpp_molr + i, location_request);
+                        if(rv != OGS_OK)
+                        {
+                            ogs_warn("[%s] ProvideLocationInformation message of MO-LR could not be handled.", location_request->supi);
+                        }
                         break;
 
                     default:
@@ -282,7 +288,9 @@ start:
 			}
 			else
 			{
-				rv = lpp_send_to_ue(location_request->upp.ctx, location_request->lpp_cp.pkbuf, location_request->correlation_id);
+                up_context = lmf_find_lcs_up_context_by_supi(location_request->supi);
+                ogs_assert(up_context);
+				rv = lpp_send_to_ue(up_context, location_request->lpp_cp.pkbuf, location_request->correlation_id);
 				ogs_pkbuf_free(location_request->lpp_cp.pkbuf); //we do not have to retransmit due to user plane usage!
 				location_request->lpp_cp.pkbuf = 0;
 			}
@@ -413,7 +421,9 @@ end:
 
 				else
 				{
-					rv = lpp_send_to_ue(location_request->upp.ctx, e->message, location_request->correlation_id);
+                    up_context = lmf_find_lcs_up_context_by_supi(location_request->supi);
+                    ogs_assert(up_context);
+					rv = lpp_send_to_ue(up_context, e->message, location_request->correlation_id);
 
 					/* If transaction is not marked as completed, we go back to waiting state. */
 					if(!location_request->lpp.session.transaction_completed)
@@ -481,6 +491,7 @@ void lpp_state_waiting(ogs_fsm_t *s, lmf_event_t *e)
     int rv;
     bool is_cp = false, is_ack = false;
     lmf_location_request_t *location_request = NULL;
+    lmf_lcs_up_context_t *up_context = NULL;
 	ogs_lpp_message_t message;
 
     ogs_assert(s);
@@ -618,7 +629,9 @@ end:
 
                 else
                 {
-					rv = lpp_send_to_ue(location_request->upp.ctx, e->message, location_request->correlation_id);
+                    up_context = lmf_find_lcs_up_context_by_supi(location_request->supi);
+                    ogs_assert(up_context);
+					rv = lpp_send_to_ue(up_context, e->message, location_request->correlation_id);
 
 					/* If transaction is marked as completed, we go back to idle state. */
                     if(location_request->lpp.session.transaction_completed)
