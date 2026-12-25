@@ -50,6 +50,7 @@ typedef struct amf_ss_build_param_s
 ogs_pkbuf_t* amf_ss_build_return_error(amf_ss_build_param_t *params);
 ogs_pkbuf_t* amf_ss_build_return_result(amf_ss_build_param_t *params);
 ogs_pkbuf_t* amf_ss_build_reject(amf_ss_build_param_t *params);
+ogs_pkbuf_t* amf_ss_build_release_complete(amf_ss_build_param_t *params);
 
 /* Prototypes for SS component parameter building */
 ANY_t* amf_ss_build_facility_not_supported(void *data);

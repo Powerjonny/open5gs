@@ -178,6 +178,22 @@ ogs_pkbuf_t* amf_ss_build_reject(amf_ss_build_param_t *params)
     return ogs_ss_encode(&message);
 }
 
+ogs_pkbuf_t* amf_ss_build_release_complete(amf_ss_build_param_t *params)
+{
+    ogs_ss_message_t message;
+
+    ogs_assert(params);
+
+    /* Initialize RELEASE COMPLETE message */
+    memset(&message, 0, sizeof(message));
+    message.header.protocol_discriminator = SS_PROTOCOL_DISCRIMINATOR;
+    SET_TRANSACTION_IDENTIFIER(message.header.transaction_identifier, params->transaction_id, SS_TRANSACTION_IDENTIFIER_FLAG_OTHER);
+    message.header.message_type = SS_MESSAGE_TYPE_PS_RELEASE_COMPLETE;
+
+    /* Encode SS message */
+    return ogs_ss_encode(&message);
+}
+
 /* ---------------------------------------------------------------------------------------------------------------------- */
 
 /*

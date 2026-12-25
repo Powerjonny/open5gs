@@ -55,7 +55,7 @@ static amf_timer_cfg_t g_amf_timer_cfg[MAX_NUM_OF_AMF_TIMER] = {
      * After the 2nd expiration: We remove the SS transaction (because transport reliability is not ensured).
      */
     [AMF_TIMER_SS_INACTIVITY] =
-        { .have = true, .max_count = 2, .duration = ogs_time_from_sec(20) },
+        { .have = true, .duration = ogs_time_from_sec(20) },
 };
 
 amf_timer_cfg_t *amf_timer_cfg(amf_timer_e id)

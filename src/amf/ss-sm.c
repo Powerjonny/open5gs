@@ -18,6 +18,8 @@
  */
 #include "context.h"
 #include "ss-handler.h"
+#include "ss-build.h"
+#include "ss-path.h"
 
 void ss_state_initial(ogs_fsm_t *s, amf_event_t *e)
 {
@@ -41,6 +43,7 @@ void ss_state_operational(ogs_fsm_t *s, amf_event_t *e)
     ogs_ss_message_t message;
     amf_ue_t *amf_ue = NULL;
     amf_ss_transaction_t *transaction = NULL;
+    amf_ss_build_param_t params;
 
     ogs_assert(s);
     ogs_assert(e);
@@ -58,9 +61,43 @@ void ss_state_operational(ogs_fsm_t *s, amf_event_t *e)
         case AMF_EVENT_SS_TIMER:
             switch (e->h.timer_id) {
                 case AMF_TIMER_SS_INACTIVITY:
-                   //TODO: get ss transaction from e->ss_transaction_id, then find amf_ue_by_supi, continue...
-                   //TODO: Send RELEASE COMPLETE to UE, clear timer
-                   break;
+                    ogs_assert(e->amf_ue_id);
+                    ogs_assert(e->ss_transaction_id);
+
+                    /* Get AMF UE and SS transaction */
+                    amf_ue = amf_ue_find_by_id(e->amf_ue_id);
+                    ogs_assert(amf_ue);
+
+                    transaction = amf_find_ss_transaction_by_id(e->ss_transaction_id);
+                    ogs_assert(transaction);
+
+                    memset(&params, 0, sizeof(params));
+
+                    /* 1st expiration: Send RELEASE COMPLETE to UE */
+                    if(transaction->inactivity.count == 0)
+                    {
+                        /* Send RELEASE COMPLETE message to UE */
+                        params.invoke_id = transaction->invoke_id;
+                        params.transaction_id = transaction->transaction_id;
+
+                        rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_release_complete, &params);
+                        ogs_expect(rv == OGS_OK);
+                        ogs_assert(rv == OGS_OK);
+
+                        /* Restart inactivity timer */
+                        ogs_timer_start(transaction->inactivity.timer, amf_timer_cfg(e->h.timer_id)->duration);
+                        transaction->inactivity.count++;
+                    }
+
+                    /* Afterwards: Remove SS transaction */
+                    else
+                    {
+                        ogs_warn("[%s] Inactivity timer for SS transaction (ID=%d) expired twice. Remove SS transaction.",
+                                                                                            amf_ue->supi, transaction->transaction_id);
+
+                        amf_remove_ss_transaction(transaction);
+                    }
+                    break;
 
                 default:
                     ogs_error("Unknown timer event %s", amf_timer_get_name(e->h.timer_id));
