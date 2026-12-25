@@ -3422,34 +3422,96 @@ amf_find_location_request_by_id(ogs_pool_id_t id)
     return location_request;
 }
 
-amf_location_request_t* amf_find_location_request_by_transaction_id(char *supi, uint8_t transaction_id)
+/* SS transaction management */
+amf_ss_transaction_t* amf_create_ss_transaction(const char *supi, uint8_t transaction_id)
 {
-    amf_location_request_t *location_request = NULL;
+    amf_ss_transaction_t *transaction = NULL;
 
     ogs_assert(supi);
 
-    ogs_list_for_each(&self.location_request_list, location_request) {
-        if (strcmp(location_request->supi, supi) == 0
-            && transaction_id == location_request->molr.transaction_id)
-        {
-            return location_request;
-        }
+    /* Mask transaction ID, because it is only 3 bits long (TS 24.007, Table 11.3) */
+    transaction_id = (0xb111 & transaction_id);
+    if(amf_find_ss_transaction_by_supi_tid((char*) supi, transaction_id))
+    {
+        ogs_warn("[%s] SS transaction with ID=%d already exists.", supi, transaction_id);
+        return NULL;
     }
 
-    return NULL;
+    /* Allocate a new SS transaction context */
+    ogs_pool_alloc(&amf_ss_transaction_pool, &transaction);
+    ogs_assert(transaction);
+    memset(transaction, 0, sizeof(amf_ss_transaction_t));
+
+    transaction->id = ogs_pool_index(&amf_ss_transaction_pool, transaction);
+    ogs_assert(transaction->id > 0 && transaction->id <= ogs_global_conf()->max.ue*7);
+
+    /* Assign SUPI to created SS transaction context */
+    transaction->supi = ogs_strdup(supi);
+    ogs_assert(transaction->supi);
+
+    transaction->transaction_id = transaction_id;
+
+    /* Adding to AMF's context list */
+    ogs_list_add(&self.ss_transaction_list, transaction);
+
+    return transaction;
 }
 
-amf_location_request_t* amf_find_location_request_by_invoke_id(char *supi, long invoke_id)
+void amf_remove_ss_transaction(amf_ss_transaction_t *transaction)
 {
-    amf_location_request_t *location_request = NULL;
+    ogs_assert(transaction);
+
+    /* Remove SS transaction from AMF's context list */
+    ogs_list_remove(&self.ss_transaction_list, transaction);
+
+    /* Clear optional data field depending on current operation */
+    if(transaction->data)
+    {
+        /* Highest operation code is assigned to "explicitCT" operation (see: lib/asn1c/ss/SS_GSMMAPOperationLocalvalue.h) */
+        ogs_assert(transaction->operation_code >= 0 && transaction->operation_code <= SS_GSMMAPOperationLocalvalue_explicitCT);
+
+        //TODO: If @transaction->data is set, we clear it depending on global clear list (depending on opcode)
+        //TODO: mark LR as released if present => remove it, if DetermineLocation response is received.
+        //TODO: If the REGISTER message had an error (not the component), we did not send an error message. Therefore it could be
+        //      that there is no LR for the Transaction ID. In this case, we give a warning as debug output. => TS 24.010, 3.7.3a): If a RELEASE COMPLETE message is received specifying a transaction identifier that is not recognised as
+        //      relating to a call independent SS transaction that is in progress then the message shall be ignored. 
+        //TODO: implement a internal list in AMF context that stores ongoing SS transactions (just transaction ID, and procedure type (e.g. MO-LR))
+    }
+
+    /* Free allocated resources */
+    if(transaction->supi)
+    {
+        ogs_free(transaction->supi);
+    }
+
+    ogs_pool_id_free(&amf_ss_transaction_pool, transaction);
+}
+
+amf_ss_transaction_t* amf_find_ss_transaction_by_id(ogs_pool_id_t id)
+{
+    amf_ss_transaction_t *transaction = NULL;
+
+    transaction = ogs_pool_find(&amf_ss_transaction_pool, id);
+
+    return transaction;
+}
+
+amf_ss_transaction_t* amf_find_ss_transaction_by_supi_tid(char *supi, uint8_t transaction_id)
+{
+    amf_ss_transaction_t *transaction = NULL;
 
     ogs_assert(supi);
 
-    ogs_list_for_each(&self.location_request_list, location_request) {
-        if (strcmp(location_request->supi, supi) == 0
-            && invoke_id == location_request->molr.invoke_id)
+    /* Masking transaction ID */
+    transaction_id = (transaction_id & 0b111);
+
+    ogs_list_for_each(&self.ss_transaction_list, transaction) {
+        ogs_assert(transaction);
+
+        if (strcmp(transaction->supi, supi) == 0
+            && transaction_id == transaction->transaction_id)
         {
-            return location_request;
+            return transaction;
         }
     }
 

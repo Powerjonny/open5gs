@@ -25,7 +25,7 @@ void lcs_state_initial(ogs_fsm_t *s, amf_event_t *e)
 
     amf_sm_debug(e);
 
-    OGS_FSM_TRAN(s, &lcs_state_idle);
+    OGS_FSM_TRAN(s, &lcs_state_operational);
 }
 
 void lcs_state_final(ogs_fsm_t *s, amf_event_t *e)
@@ -35,12 +35,12 @@ void lcs_state_final(ogs_fsm_t *s, amf_event_t *e)
     amf_sm_debug(e);
 }
 
-/* Waiting for a REGISTER message to initiate a LCS session */
-void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
+void lcs_state_operational(ogs_fsm_t *s, amf_event_t *e)
 {
     int rv, len;
     ogs_ss_message_t message;
-    amf_ue_t *amf_ue;
+    amf_ue_t *amf_ue = NULL;
+    amf_ss_transaction_t *transaction = NULL;
 
     ogs_assert(s);
     ogs_assert(e);
@@ -104,17 +104,35 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
             switch(message.header.message_type)
             {
                 case SS_MESSAGE_TYPE_PS_FACILITY:
-                    ogs_warn("[%s] FACILITY message is not handled in idle state.", amf_ue->supi);
-                    break;
-
-                case SS_MESSAGE_TYPE_PS_REGISTER:
-                    if(message.present != SS_MESSAGE_REGISTER_UE_TO_NETWORK_PRESENT ||
-                       !message.num_components)
+                    /* Handle included component: We assume currently 1 invoke component */
+                    if(!message.num_components || message.components[0].present != SS_Component_PR_invoke)
                     {
-                        ogs_error("[%s] REGISTER message is invalid.", amf_ue->supi);
+                        ogs_warn("[%s] Only FACILITY message with an invoke components is currently handled.", amf_ue->supi);
                         break;
                     }
 
+                    /* Looking for the target transaction to which the FACILITY message is assigned */
+                    transaction = amf_find_ss_transaction_by_supi_tid(amf_ue->supi, message.header.transaction_identifier);
+                    if(!transaction)
+                    {
+                        ogs_warn("[%s] SS transaction (ID=%d) not found. Ignoring FACILITY message.", amf_ue->supi, (message.header.transaction_identifier & 0b111));
+                        break;
+                    }
+
+                    //TODO: Stop SS transaction inactivity timer
+
+                    /* Handle included Invoke component */
+                    rv = amf_lcs_handle_invoke_component(amf_ue, message.components[0].choice.invoke, transaction);
+                    if(rv != OGS_OK)
+                    {
+                        ogs_warn("[%s] FACILITY(invoke) message of SS transaction (ID=%d) could not be handled.", amf_ue->supi, transaction->transaction_id);
+                    }
+
+                    //TODO: restart SS transaction inactivity timer
+
+                    break;
+
+                case SS_MESSAGE_TYPE_PS_REGISTER:
                     /* Check SS version support */
                     if((message.choice.register_ue.presencemask & SS_REGISTER_UE_TO_NETWORK_SS_VERSION_PRESENT) == 0)
                     {
@@ -122,31 +140,46 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
                     }
 
                     /* Handle included component: We assume currently 1 invoke component */
-                    if(message.components[0].present != SS_Component_PR_invoke)
+                    if(!message.num_components || message.components[0].present != SS_Component_PR_invoke)
                     {
                         ogs_warn("[%s] Only REGISTER message with an invoke components is currently handled.", amf_ue->supi);
                         break;
                     }
 
-                    /* Handle included Invoke component */
-                    rv = amf_lcs_handle_invoke_component(amf_ue, message.components[0].choice.invoke, message.header.transaction_identifier);
-                    if(rv == OGS_OK)
+                    /* Create a new SS transaction */
+                    transaction = amf_create_ss_transaction(amf_ue->supi, message.header.transaction_identifier);
+                    if(!transaction)
                     {
-                        //TODO: SS-Transaktion zum UE-Kontext hinzufügen (Liste mit TID, aktuelle Invoke ID, OP-Code der Invoke-Komponente
-                        //TODO: Funktion zur Suche eines LR via Transaktions-ID entfernen, genauso die Suchfunktion für die LR via Invoke-ID
-                        //TODO: Stattdessen: Eine Suchfunktion, um auf Basis einer TID die aktuelle SS-Transaktion zu finden und ggf. einen Abgleich mit der letzten Invoke ID zu machen.
-                        //TODO: Wenn doppelte Invoke ID, dann Reject mit duplicated Invoke ID an UE senden!
+                        break;
                     }
+
+                    /* Handle included Invoke component */
+                    rv = amf_lcs_handle_invoke_component(amf_ue, message.components[0].choice.invoke, transaction);
+                    if(rv != OGS_OK)
+                    {
+                        amf_remove_ss_transaction(transaction);
+                        break;
+                    }
+
+                    ogs_info("[%s] SS transaction (ID=%d, OP=%ld) successfully opened.", transaction->supi,
+                                                                    transaction->transaction_id, transaction->operation_code);
+
+                    //TODO: Implement + start SS inactivity timer (during which FACILITY messages can be exchanged).
 
                     break;
 
                 case SS_MESSAGE_TYPE_PS_RELEASE_COMPLETE:
-                    ogs_warn("[%s] RELEASE COMPLETE message is currently not handled.", amf_ue->supi);
-                    //TODO: mark LR as released if present => remove it, if DetermineLocation response is received.
-                    //TODO: If the REGISTER message had an error (not the component), we did not send an error message. Therefore it could be
-                    //      that there is no LR for the Transaction ID. In this case, we give a warning as debug output. => TS 24.010, 3.7.3a): If a RELEASE COMPLETE message is received specifying a transaction identifier that is not recognised as
-                    //      relating to a call independent SS transaction that is in progress then the message shall be ignored. 
-                    //TODO: implement a internal list in AMF context that stores ongoing SS transactions (just transaction ID, and procedure type (e.g. MO-LR))
+                    /* Looking for the target transaction that shall be released */
+                    transaction = amf_find_ss_transaction_by_supi_tid(amf_ue->supi, message.header.transaction_identifier);
+                    if(!transaction)
+                    {
+                        ogs_warn("[%s] SS transaction (ID=%d) not found. Ignoring RELEASE COMPLETE message.", amf_ue->supi, (message.header.transaction_identifier & 0b111));
+                        break;
+                    }
+
+                    /* Removing corresponding SS transaction */
+                    ogs_info("[%s] RELEASE COMPLETE message received. SS transaction (ID=%d) will be closed.", amf_ue->supi, transaction->transaction_id);
+                    amf_remove_ss_transaction(transaction);
                     break;
 
                 default:
@@ -167,62 +200,6 @@ void lcs_state_idle(ogs_fsm_t *s, amf_event_t *e)
     if(e->pkbuf)
     {
         ogs_pkbuf_free(e->pkbuf);
-    }
-}
-
-/* Waiting for a FACILITY message to continue the LCS session */
-void lcs_state_operational(ogs_fsm_t *s, amf_event_t *e)
-{
-//    int r;
-
-//    ogs_pkbuf_t *pkbuf = NULL;
-
-
-    ogs_assert(s);
-    ogs_assert(e);
-
-    amf_sm_debug(e);
-
-    switch (e->h.id) {
-
-        case OGS_FSM_ENTRY_SIG:
-            break;
-
-        case OGS_FSM_EXIT_SIG:
-            //TODO: Clear LCS session timer
-            break;
-
-        case AMF_EVENT_LCS_UE_POSITION:
-            /*
-             * TS 24.080, p. 42 (lcs-MOLRRes):
-             *
-             * The locationEstimate and the add-locationEstimate parameters shall not be sent if
-             * the supportedGADShapes parameter has been received in LCS-MOLRArg
-             * and the shape encoded in locationEstimate or add-LocationEstimate is not marked
-             * as supported in supportedGADShapes. In such a case LCS-MOLRArg
-             * shall be rejected with error FacilityNotSupported with additional indication
-             * shapeOfLocationEstimateNotSupported.
-             */
-            break;
-
-        case AMF_EVENT_LCS_MESSAGE:
-            break;
-
-        case AMF_EVENT_LCS_TIMER:
-            switch (e->h.timer_id) {
-                case AMF_TIMER_LCS_SESSION:
-                   //TODO: Send RELEASE COMPLETE to UE, clear timer and go back to IDLE state
-                   break;
-
-                default:
-                    ogs_error("Unknown timer event %s", amf_timer_get_name(e->h.timer_id));
-                    break;
-            }
-            break;
-
-        default:
-            ogs_error("Unknown event %s", amf_event_get_name(e));
-            break;
-
+        e->pkbuf = 0;
     }
 }

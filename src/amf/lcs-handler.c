@@ -22,7 +22,7 @@
 #include "lcs-path.h"
 
 int
-amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t transaction_id)
+amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_transaction_t *transaction)
 {
     int rv;
     char *gmlc_id = NULL;
@@ -37,18 +37,37 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
 
     ogs_assert(amf_ue);
     ogs_assert(invoke);
+    ogs_assert(transaction);
 
     memset(&params, 0, sizeof(params));
+
+    /* Check for a duplicated Invoke ID */
+    if(invoke->invokeID == transaction->invoke_id)
+    {
+        ogs_warn("[%s] Duplicated Invoke ID (%ld) detected. Reject SS message.", amf_ue->supi, invoke->invokeID);
+
+        /* Send Reject message to UE */
+        params.code = SS_InvokeProblem_duplicateInvokeID;
+        params.invoke_id = invoke->invokeID;
+        params.transaction_id = transaction->transaction_id;
+        params.problem = SS_Reject__problem_PR_invokeProblem;
+
+        rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_reject, &params);
+        ogs_expect(rv == OGS_OK);
+        ogs_assert(rv == OGS_OK);
+
+        return OGS_ERROR;
+    }
 
     /* Continue depending on operation value */
     if(invoke->opCode.present != SS_MAP_OPERATION_PR_localValue)
     {
-        ogs_warn("[%s] REGISTER(invoke) message operation is currently not supported.", amf_ue->supi);
+        ogs_warn("[%s] Operation code of Invoke component is unrecognized. Reject SS message.", amf_ue->supi);
 
         /* Send Reject message to UE */
         params.code = SS_InvokeProblem_unrecognizedOperation;
         params.invoke_id = invoke->invokeID;
-        params.transaction_id = transaction_id;
+        params.transaction_id = transaction->transaction_id;
         params.problem = SS_Reject__problem_PR_invokeProblem;
 
         rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_reject, &params);
@@ -62,21 +81,24 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
     {
         /* Positioning initiation via MO-LR */
         case SS_GSMMAPOperationLocalvalue_lcs_MOLR:
-            ogs_info("[%s] Received a MO-LR within a REGISTER(invoke) message (ID=%ld).", amf_ue->supi, invoke->invokeID);
-
-            /* Check if there is already a LR for this transaction ID */
-            if(amf_find_location_request_by_transaction_id(amf_ue->supi, transaction_id) != NULL)
-            {
-                ogs_error("[%s] MO-LR rejected due to duplicated transaction ID (%d).", amf_ue->supi, transaction_id);
-                goto err;
-            }
+            ogs_info("[%s] Received a MO-LR within an Invoke component (ID=%ld).", amf_ue->supi, invoke->invokeID);
 
             /* Wrap a pkbuf around the included invoke parameter */
             if(!invoke->invokeparameter || !invoke->invokeparameter->size)
             {
                 ogs_error("[%s] MO-LR does not contain any parameter(s).", amf_ue->supi);
-                //TODO: Send SS reject message with invoke problem mistyped parameter
-                goto err;
+
+                /* Send Reject message to UE */
+                params.code = SS_InvokeProblem_mistypedParameter;
+                params.invoke_id = invoke->invokeID;
+                params.transaction_id = transaction->transaction_id;
+                params.problem = SS_Reject__problem_PR_invokeProblem;
+
+                rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_reject, &params);
+                ogs_expect(rv == OGS_OK);
+                ogs_assert(rv == OGS_OK);
+
+                return OGS_ERROR;
             }
 
             /* Allocate pkbuf structure */
@@ -87,7 +109,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
                 /* Send ReturnError message to UE */
                 params.code = SS_GSMMAPLocalErrorcode_systemFailure;
                 params.invoke_id = invoke->invokeID;
-                params.transaction_id = transaction_id;
+                params.transaction_id = transaction->transaction_id;
 
                 rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
                 ogs_expect(rv == OGS_OK);
@@ -109,7 +131,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
                 /* Send ReturnError message to UE */
                 params.code = SS_GSMMAPLocalErrorcode_systemFailure;
                 params.invoke_id = invoke->invokeID;
-                params.transaction_id = transaction_id;
+                params.transaction_id = transaction->transaction_id;
 
                 rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
                 ogs_expect(rv == OGS_OK);
@@ -140,7 +162,21 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
                     if(!molr->lcs_QoS || !molr->locationType)
                     {
                         ogs_error("[%s] LCS QoS and/or location type is missing in MO-LR.", amf_ue->supi);
-                        //TODO: SS reject with mistyped parameter
+
+                        /*
+                         * TS 24.080, 4.1:
+                         *
+                         * When an optional element is missing in an invoke component or in an inner data structure
+                         * while it is required by the context, an error component is returned; the associated type
+                         * of error is "DataMissing".
+                         */
+                        params.code = SS_GSMMAPLocalErrorcode_dataMissing;
+                        params.invoke_id = invoke->invokeID;
+                        params.transaction_id = transaction->transaction_id;
+
+                        rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
+                        ogs_expect(rv == OGS_OK);
+                        ogs_assert(rv == OGS_OK);
 
                         goto err;
                     }
@@ -157,8 +193,8 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
                     if(molr->lcsClientExternalID)
                     {
                         //TODO: implement forwarding to an LCS client via GMLC
-                        ogs_error("[%s] Forwarding of the UE's location to an LCS client or AF is currently not implemented.", amf_ue->supi);
-                        //TODO: send error message back to UE (reject with mistyped parameter)
+                        ogs_warn("[%s] Forwarding of the UE's location to an LCS client or AF is currently not implemented.", amf_ue->supi);
+                        //TODO: send error message back to UE (systemFailure)
 
                         goto err;
                     }
@@ -191,7 +227,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
 
                         params.code = SS_GSMMAPLocalErrorcode_systemFailure;
                         params.invoke_id = invoke->invokeID;
-                        params.transaction_id = transaction_id;
+                        params.transaction_id = transaction->transaction_id;
 
                         rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
                         ogs_expect(rv == OGS_OK);
@@ -210,7 +246,22 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
                     {
                         ogs_error("[%s] Requested MO-LR service (own location%s is not allowed.",
                                    amf_ue->supi, (molr->lcsClientExternalID) ? ", transfer to LCS client)" : ")");
-                        //TODO: Send error message back to UE
+
+                        /*
+                         * TS 24.080, 4.3.2.7:
+                         *
+                         * [ss-SubscriptionViolation] is returned by the network when it is requested to perform
+                         * an operation on a supplementary service, transgressing the subscription restrictions.
+                         */
+                        params.code = SS_GSMMAPLocalErrorcode_ss_SubscriptionViolation;
+                        params.invoke_id = invoke->invokeID;
+                        params.transaction_id = transaction->transaction_id;
+
+                        rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
+                        ogs_expect(rv == OGS_OK);
+                        ogs_assert(rv == OGS_OK);
+
+
                         goto err;
                     }
 
@@ -227,26 +278,6 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
                     {
                         //TODO: Implement storing of last LR result of this UE and then check if we can skip LMF usage.
                         ogs_warn("[%s] Storage of last UE location is currently missing. Determine new position instead.", amf_ue->supi);
-                    }
-
-                    /*
-                     * Check, if there is already a LR for this UE
-                     * using the received Invoke ID.
-                     */
-                    if(amf_find_location_request_by_invoke_id(amf_ue->supi, invoke->invokeID) != NULL)
-                    {
-                        ogs_error("[%s] MO-LR rejected due to duplicated Invoke ID.", amf_ue->supi);
-
-                        params.code = SS_InvokeProblem_duplicateInvokeID;
-                        params.invoke_id = invoke->invokeID;
-                        params.transaction_id = transaction_id;
-                        params.problem = SS_Reject__problem_PR_invokeProblem;
-
-                        rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_reject, &params);
-                        ogs_expect(rv == OGS_OK);
-                        ogs_assert(rv == OGS_OK);
-
-                        break;
                     }
 
                     /*
@@ -269,7 +300,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
 
                         params.code = SS_GSMMAPLocalErrorcode_systemFailure;
                         params.invoke_id = invoke->invokeID;
-                        params.transaction_id = transaction_id;
+                        params.transaction_id = transaction->transaction_id;
 
                         rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
                         ogs_expect(rv == OGS_OK);
@@ -283,9 +314,8 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
                     location_request->gmlc_id = gmlc_id;
                     gmlc_id = 0; //address is stored in LR now.
 
-                    /* Store Transaction and Invoke ID of received message in LR data */
-                    location_request->molr.transaction_id = transaction_id;
-                    location_request->molr.invoke_id = invoke->invokeID;
+                    /* Store location request ID in SS transaction */
+                    transaction->data = OGS_UINT_TO_POINTER(location_request->id);
 
                     /* Invoke DetermineLocation service towards selected LMF */
                     discovery_option = ogs_sbi_discovery_option_new();
@@ -328,7 +358,12 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t t
 
         default:
             ogs_warn("[%s] REGISTER(invoke) message (OPERATION=%ld) is currently not supported.", amf_ue->supi, invoke->opCode.choice.localValue);
+            goto err;
     }
+
+    /* Store Invoke ID and operation code in SS transaction */
+    transaction->invoke_id = invoke->invokeID;
+    transaction->operation_code = invoke->opCode.choice.localValue;
 
     return OGS_OK;
 

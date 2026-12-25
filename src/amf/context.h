@@ -73,6 +73,7 @@ typedef struct amf_subscription_s {
 typedef struct amf_ss_transaction_s
 {
     ogs_lnode_t lnode;
+
     ogs_pool_id_t id;                   /* internal ID */
 
     char *supi;                         /* SUPI of corresponding UE */
@@ -81,6 +82,8 @@ typedef struct amf_ss_transaction_s
     long operation_code;                /* Operation code */
 
     void *data;                         /* generic data depending on operation */
+
+    //TODO: add inactivity timer
 } amf_ss_transaction_t;
 
 /* LCS-UP context for connection monitoring */
@@ -1210,8 +1213,12 @@ amf_lcs_up_context_t* amf_find_lcs_up_context_by_supi_nfid(const char *supi, con
 amf_location_request_t* amf_create_location_request(const char *supi, ogs_sbi_nf_instance_t *lmf, ogs_location_request_type_t type, void *data);
 void amf_remove_location_request(amf_location_request_t *location_request);
 amf_location_request_t* amf_find_location_request_by_id(ogs_pool_id_t id);
-amf_location_request_t* amf_find_location_request_by_transaction_id(char *supi, uint8_t transaction_id);
-amf_location_request_t* amf_find_location_request_by_invoke_id(char *supi, long invoke_id);
+
+/* SS transaction management */
+amf_ss_transaction_t* amf_create_ss_transaction(const char *supi, uint8_t transaction_id);
+void amf_remove_ss_transaction(amf_ss_transaction_t *transaction);
+amf_ss_transaction_t* amf_find_ss_transaction_by_id(ogs_pool_id_t id);
+amf_ss_transaction_t* amf_find_ss_transaction_by_supi_tid(char *supi, uint8_t transaction_id);
 
 uint8_t amf_selected_int_algorithm(amf_ue_t *amf_ue);
 uint8_t amf_selected_enc_algorithm(amf_ue_t *amf_ue);

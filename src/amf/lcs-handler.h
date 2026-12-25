@@ -26,7 +26,7 @@
 extern "C" {
 #endif
 
-int amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, uint8_t transaction_id);
+int amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_transaction_t *transaction);
 
 #ifdef __cplusplus
 }
