@@ -77,7 +77,6 @@ void ss_state_operational(ogs_fsm_t *s, amf_event_t *e)
                     if(transaction->inactivity.count == 0)
                     {
                         /* Send RELEASE COMPLETE message to UE */
-                        params.invoke_id = transaction->invoke_id;
                         params.transaction_id = transaction->transaction_id;
 
                         rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_release_complete, &params);

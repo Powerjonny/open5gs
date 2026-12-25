@@ -133,12 +133,24 @@ ogs_pkbuf_t* amf_ss_build_reject(amf_ss_build_param_t *params)
     message.header.message_type = SS_MESSAGE_TYPE_PS_RELEASE_COMPLETE;
     message.present = SS_MESSAGE_RELEASE_COMPLETE_PRESENT;
 
-    /* Create Reject component */
+    /* Initialize Reject component */
     memset(&component, 0, sizeof(component));
     component.present = SS_Component_PR_reject;
     component.choice.reject = ogs_calloc(1, sizeof(struct SS_Reject));
     ogs_assert(component.choice.reject);
 
+    /* Adding Invoke ID - if present */
+    if(params->invoke_id >= min_val_SS_InvokeIdType && params->invoke_id <= max_val_SS_InvokeIdType)
+    {
+        component.choice.reject->invokeIDRej.present = SS_Reject__invokeIDRej_PR_derivable;
+        component.choice.reject->invokeIDRej.choice.derivable = params->invoke_id;
+    }
+    else
+    {
+        component.choice.reject->invokeIDRej.present = SS_Reject__invokeIDRej_PR_not_derivable;
+    }
+
+    /* Assign problem cause value */
     component.choice.reject->problem.present = params->problem;
     switch(params->problem)
     {

@@ -3440,6 +3440,7 @@ amf_ss_transaction_t* amf_create_ss_transaction(const char *supi, uint8_t transa
     ogs_assert(transaction->supi);
 
     transaction->transaction_id = transaction_id;
+    transaction->invoke_id = min_val_SS_InvokeIdType - 1; //to prevent duplicate detection for first SS message
 
     /* Adding to AMF's context list */
     ogs_list_add(&self.ss_transaction_list, transaction);
