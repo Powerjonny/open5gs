@@ -16,9 +16,9 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "lcs-build.h"
+#include "ss-build.h"
 
-ogs_pkbuf_t* amf_lcs_build_return_error(amf_lcs_build_param_t *params)
+ogs_pkbuf_t* amf_ss_build_return_error(amf_ss_build_param_t *params)
 {
     ogs_ss_message_t message;
     SS_Component_t component;
@@ -67,7 +67,7 @@ ogs_pkbuf_t* amf_lcs_build_return_error(amf_lcs_build_param_t *params)
     return ogs_ss_encode(&message);
 }
 
-ogs_pkbuf_t* amf_lcs_build_return_result(amf_lcs_build_param_t *params)
+ogs_pkbuf_t* amf_ss_build_return_result(amf_ss_build_param_t *params)
 {
     ogs_ss_message_t message;
     SS_Component_t component;
@@ -116,7 +116,7 @@ ogs_pkbuf_t* amf_lcs_build_return_result(amf_lcs_build_param_t *params)
     return ogs_ss_encode(&message);
 }
 
-ogs_pkbuf_t* amf_lcs_build_reject(amf_lcs_build_param_t *params)
+ogs_pkbuf_t* amf_ss_build_reject(amf_ss_build_param_t *params)
 {
     ogs_ss_message_t message;
     SS_Component_t component;
@@ -186,7 +186,7 @@ ogs_pkbuf_t* amf_lcs_build_reject(amf_lcs_build_param_t *params)
  * FacilityNotSupported parameter is built, if the location estimate
  * does not match UE's MO-LR supported GAD shapes.
  */
-ANY_t* amf_lcs_build_facility_not_supported(void* data)
+ANY_t* amf_ss_build_facility_not_supported(void* data)
 {
     SS_FacilityNotSupParam_t param;
     ANY_t *result = NULL;
@@ -225,7 +225,7 @@ ANY_t* amf_lcs_build_facility_not_supported(void* data)
     return result;
 }
 
-ANY_t* amf_lcs_build_lcs_molr_res(void *data)
+ANY_t* amf_ss_build_lcs_molr_res(void *data)
 {
     //TODO
     return NULL;

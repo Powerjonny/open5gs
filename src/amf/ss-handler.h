@@ -17,8 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef AMF_LCS_HANDLER_H
-#define AMF_LCS_HANDLER_H
+#ifndef AMF_SS_HANDLER_H
+#define AMF_SS_HANDLER_H
 
 #include "context.h"
 
@@ -26,10 +26,10 @@
 extern "C" {
 #endif
 
-int amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_transaction_t *transaction);
+int amf_ss_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_transaction_t *transaction);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* AMF_LCS_HANDLER_H */
+#endif /* AMF_SS_HANDLER_H */

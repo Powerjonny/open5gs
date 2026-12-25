@@ -83,7 +83,14 @@ typedef struct amf_ss_transaction_s
 
     void *data;                         /* generic data depending on operation */
 
-    //TODO: add inactivity timer
+#define CLEAR_SS_TRANSACTION_TIMER(__sS_tRANS_TIMER) \
+    do { \
+        ogs_timer_stop((__sS_tRANS_TIMER).timer); \
+    } while(0);
+    struct {
+        ogs_timer_t     *timer;
+        uint32_t        count;
+    } inactivity;                       /* incativity timer for an ongoing SS transaction */
 } amf_ss_transaction_t;
 
 /* LCS-UP context for connection monitoring */
@@ -121,9 +128,7 @@ typedef struct amf_location_request_s {
 
     /* MO-LR data */
     struct {
-        uint8_t transaction_id;				/* Transaction ID of received SS message */
-        SS_InvokeIdType_t invoke_id;		/* Invoke ID */
-        SS_LCS_MOLRArg_t *arg;				/* MO-LR argument */
+        SS_LCS_MOLRArg_t *arg;				/* MO-LR invoke parameter */
     } molr;
 } amf_location_request_t;
 
@@ -380,7 +385,7 @@ struct amf_ue_s {
     ogs_pool_id_t id;
 
     ogs_fsm_t sm;
-    ogs_fsm_t lcs_sm;
+    ogs_fsm_t ss_sm;
 
     struct {
         uint8_t message_type; /* Type of last specific NAS message received */
@@ -686,7 +691,6 @@ struct amf_ue_s {
         CLEAR_AMF_UE_TIMER((__aMF)->t3570); \
         CLEAR_AMF_UE_TIMER((__aMF)->mobile_reachable); \
         CLEAR_AMF_UE_TIMER((__aMF)->implicit_deregistration); \
-        CLEAR_AMF_UE_TIMER((__aMF)->lcs_session); \
     } while(0);
 #define CLEAR_AMF_UE_TIMER(__aMF_UE_TIMER) \
     do { \
@@ -701,7 +705,7 @@ struct amf_ue_s {
         ogs_pkbuf_t     *pkbuf;
         ogs_timer_t     *timer;
         uint32_t        retry_count;
-    } t3513, t3522, t3550, t3555, t3560, t3570, mobile_reachable, implicit_deregistration, lcs_session;
+    } t3513, t3522, t3550, t3555, t3560, t3570, mobile_reachable, implicit_deregistration;
 
     /* UE Radio Capability */
     OCTET_STRING_t  ueRadioCapability;

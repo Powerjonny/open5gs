@@ -17,8 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef AMF_LCS_BUILD_H
-#define AMF_LCS_BUILD_H
+#ifndef AMF_SS_BUILD_H
+#define AMF_SS_BUILD_H
 
 #include "context.h"
 
@@ -27,16 +27,16 @@ extern "C" {
 #endif
 
 /*
- * amf_lcs_build_param - selection of target LCS message (and its components) to be built
+ * amf_ss_build_param - selection of target SS message (and its components) to be built
  *
  * @code: operation or error code
- * @invoke_id: Invoke ID for which the LCS response message is generated.
- * @transaction_id: Transaction identifier for which the LCS message is generated.
- * @problem: problem type (amf_lcs_build_reject only!)
- * @build: callback function for an optional LCS message component parameter
+ * @invoke_id: Invoke ID for which the SS response message is generated.
+ * @transaction_id: Transaction identifier for which the SS message is generated.
+ * @problem: problem type (amf_ss_build_reject only!)
+ * @build: callback function for an optional SS message component parameter
  * @data: addititional parameter for @build
  */
-typedef struct amf_lcs_build_param_s
+typedef struct amf_ss_build_param_s
 {
     long code;
     long invoke_id;
@@ -44,19 +44,19 @@ typedef struct amf_lcs_build_param_s
     SS_Reject__problem_PR problem;
     ANY_t* (*build)(void*);
     void *data;
-} amf_lcs_build_param_t;
+} amf_ss_build_param_t;
 
 /* Prototypes for SS message building */
-ogs_pkbuf_t* amf_lcs_build_return_error(amf_lcs_build_param_t *params);
-ogs_pkbuf_t* amf_lcs_build_return_result(amf_lcs_build_param_t *params);
-ogs_pkbuf_t* amf_lcs_build_reject(amf_lcs_build_param_t *params);
+ogs_pkbuf_t* amf_ss_build_return_error(amf_ss_build_param_t *params);
+ogs_pkbuf_t* amf_ss_build_return_result(amf_ss_build_param_t *params);
+ogs_pkbuf_t* amf_ss_build_reject(amf_ss_build_param_t *params);
 
 /* Prototypes for SS component parameter building */
-ANY_t* amf_lcs_build_facility_not_supported(void *data);
-ANY_t* amf_lcs_build_lcs_molr_res(void *data);
+ANY_t* amf_ss_build_facility_not_supported(void *data);
+ANY_t* amf_ss_build_lcs_molr_res(void *data);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* AMF_LCS_BUILD_H */
+#endif /* AMF_SS_BUILD_H */

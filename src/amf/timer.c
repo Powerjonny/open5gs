@@ -48,9 +48,14 @@ static amf_timer_cfg_t g_amf_timer_cfg[MAX_NUM_OF_AMF_TIMER] = {
     [AMF_TIMER_NG_HOLDING] =
         { .have = true, .duration = ogs_time_from_sec(30) },
 
-    /* LCS Session duration until a new MO-LR must be received */
-    [AMF_TIMER_LCS_SESSION] =
-        { .have = true, .duration = ogs_time_from_sec(10) },
+    /*
+     * Inactivity timer for ongoing SS transactions (default: 20s)
+     *
+     * After the 1st expiration: We send a RELEASE COMPLETE message to the UE.
+     * After the 2nd expiration: We remove the SS transaction (because transport reliability is not ensured).
+     */
+    [AMF_TIMER_SS_INACTIVITY] =
+        { .have = true, .max_count = 2, .duration = ogs_time_from_sec(20) },
 };
 
 amf_timer_cfg_t *amf_timer_cfg(amf_timer_e id)
@@ -100,8 +105,8 @@ const char *amf_timer_get_name(int timer_id)
         return "AMF_TIMER_MOBILE_REACHABLE";
     case AMF_TIMER_IMPLICIT_DEREGISTRATION:
         return "AMF_TIMER_IMPLICIT_DEREGISTRATION";
-    case AMF_TIMER_LCS_SESSION:
-        return "AMF_TIMER_LCS_SESSION";
+    case AMF_TIMER_SS_INACTIVITY:
+        return "AMF_TIMER_SS_INACTIVITY";
     default:
         break;
     }
@@ -192,18 +197,18 @@ void amf_timer_ng_holding_timer_expire(void *data)
     }
 }
 
-void amf_timer_lcs_session_expire(void *data)
+void amf_timer_ss_inactivity_expire(void *data)
 {
     int rv;
     amf_event_t *e = NULL;
 
     ogs_assert(data);
 
-    e = amf_event_new(AMF_EVENT_LCS_TIMER);
+    e = amf_event_new(AMF_TIMER_SS_INACTIVITY);
     ogs_assert(e);
 
-    e->h.timer_id = AMF_TIMER_LCS_SESSION;
-    e->amf_ue_id = OGS_POINTER_TO_UINT(data);
+    e->h.timer_id = AMF_TIMER_SS_INACTIVITY;
+    e->ss_transaction_id = OGS_POINTER_TO_UINT(data);
 
     rv = ogs_queue_push(ogs_app()->queue, e);
     if (rv != OGS_OK) {

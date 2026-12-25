@@ -16,10 +16,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-#include "lcs-path.h"
+#include "ss-path.h"
 #include "nas-path.h"
 
-int amf_lcs_send_to_ue(amf_ue_t *amf_ue, ogs_pkbuf_t* (*build)(amf_lcs_build_param_t*), amf_lcs_build_param_t *params)
+int amf_ss_send_to_ue(amf_ue_t *amf_ue, ogs_pkbuf_t* (*build)(amf_ss_build_param_t*), amf_ss_build_param_t *params)
 {
     int r;
     ogs_pkbuf_t *gmmbuf = NULL;

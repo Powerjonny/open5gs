@@ -17,25 +17,25 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 #include "context.h"
-#include "lcs-handler.h"
+#include "ss-handler.h"
 
-void lcs_state_initial(ogs_fsm_t *s, amf_event_t *e)
+void ss_state_initial(ogs_fsm_t *s, amf_event_t *e)
 {
     ogs_assert(s);
 
     amf_sm_debug(e);
 
-    OGS_FSM_TRAN(s, &lcs_state_operational);
+    OGS_FSM_TRAN(s, &ss_state_operational);
 }
 
-void lcs_state_final(ogs_fsm_t *s, amf_event_t *e)
+void ss_state_final(ogs_fsm_t *s, amf_event_t *e)
 {
     ogs_assert(s);
 
     amf_sm_debug(e);
 }
 
-void lcs_state_operational(ogs_fsm_t *s, amf_event_t *e)
+void ss_state_operational(ogs_fsm_t *s, amf_event_t *e)
 {
     int rv, len;
     ogs_ss_message_t message;
@@ -55,7 +55,20 @@ void lcs_state_operational(ogs_fsm_t *s, amf_event_t *e)
         case OGS_FSM_EXIT_SIG:
             break;
 
-        case AMF_EVENT_LCS_UE_POSITION:
+        case AMF_EVENT_SS_TIMER:
+            switch (e->h.timer_id) {
+                case AMF_TIMER_SS_INACTIVITY:
+                   //TODO: get ss transaction from e->ss_transaction_id, then find amf_ue_by_supi, continue...
+                   //TODO: Send RELEASE COMPLETE to UE, clear timer
+                   break;
+
+                default:
+                    ogs_error("Unknown timer event %s", amf_timer_get_name(e->h.timer_id));
+                    break;
+            }
+            break;
+
+        case AMF_EVENT_SS_UE_POSITION:
             /*
              * TS 24.080, p. 42 (lcs-MOLRRes):
              *
@@ -68,7 +81,7 @@ void lcs_state_operational(ogs_fsm_t *s, amf_event_t *e)
              */
             break;
 
-        case AMF_EVENT_LCS_MESSAGE:
+        case AMF_EVENT_SS_MESSAGE:
             ogs_assert(e->pkbuf);
             ogs_assert(e->amf_ue_id);
 
@@ -76,9 +89,9 @@ void lcs_state_operational(ogs_fsm_t *s, amf_event_t *e)
             amf_ue = amf_ue_find_by_id(e->amf_ue_id);
             ogs_assert(amf_ue);
 
-            ogs_info("Encoded LCS message received (%d B).", e->pkbuf->len);
+            ogs_info("Encoded SS message received (%d B).", e->pkbuf->len);
 
-            /* Decoding of LCS message */
+            /* Decoding of SS message */
             len = e->pkbuf->len;
             rv = ogs_ss_decode(&message, e->pkbuf);
             ogs_pkbuf_free(e->pkbuf);
@@ -86,7 +99,7 @@ void lcs_state_operational(ogs_fsm_t *s, amf_event_t *e)
 
             if(rv != len)
             {
-                ogs_error("LCS message was not fully decoded (%d/%d B)", rv, len);
+                ogs_error("SS message was not fully decoded (%d/%d B)", rv, len);
                 break;
             }
 
@@ -122,7 +135,7 @@ void lcs_state_operational(ogs_fsm_t *s, amf_event_t *e)
                     //TODO: Stop SS transaction inactivity timer
 
                     /* Handle included Invoke component */
-                    rv = amf_lcs_handle_invoke_component(amf_ue, message.components[0].choice.invoke, transaction);
+                    rv = amf_ss_handle_invoke_component(amf_ue, message.components[0].choice.invoke, transaction);
                     if(rv != OGS_OK)
                     {
                         ogs_warn("[%s] FACILITY(invoke) message of SS transaction (ID=%d) could not be handled.", amf_ue->supi, transaction->transaction_id);
@@ -154,7 +167,7 @@ void lcs_state_operational(ogs_fsm_t *s, amf_event_t *e)
                     }
 
                     /* Handle included Invoke component */
-                    rv = amf_lcs_handle_invoke_component(amf_ue, message.components[0].choice.invoke, transaction);
+                    rv = amf_ss_handle_invoke_component(amf_ue, message.components[0].choice.invoke, transaction);
                     if(rv != OGS_OK)
                     {
                         amf_remove_ss_transaction(transaction);
@@ -183,7 +196,7 @@ void lcs_state_operational(ogs_fsm_t *s, amf_event_t *e)
                     break;
 
                 default:
-                    ogs_warn("[%s] Unknown LCS message received (%.2x).", amf_ue->supi, message.header.message_type);
+                    ogs_warn("[%s] Unknown SS message received (%.2x).", amf_ue->supi, message.header.message_type);
             }
 
             /* Free message contents */

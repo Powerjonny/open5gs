@@ -83,6 +83,7 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
 
 	amf_location_request_t *location_request = NULL;
 	amf_lcs_up_context_t *up_context = NULL;
+    amf_ss_transaction_t *transaction = NULL;
 
     OpenAPI_nf_type_e requester_nf_type = OpenAPI_nf_type_NULL;
     ogs_sbi_discovery_option_t *discovery_option = NULL;
@@ -1424,17 +1425,35 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
         ogs_fsm_dispatch(&amf_ue->sm, e);
         break;
 
-    case AMF_EVENT_LCS_MESSAGE:
-    case AMF_EVENT_LCS_TIMER:
-    case AMF_EVENT_LCS_UE_POSITION:
+    case AMF_EVENT_SS_MESSAGE:
+    case AMF_EVENT_SS_UE_POSITION:
         amf_ue = amf_ue_find_by_id(e->amf_ue_id);
         if (!amf_ue) {
             ogs_error("UE(amf_ue) Context has already been removed");
             break;
         }
 
-        ogs_assert(OGS_FSM_STATE(&amf_ue->sm));
-        ogs_fsm_dispatch(&amf_ue->lcs_sm, e);
+        ogs_assert(OGS_FSM_STATE(&amf_ue->ss_sm));
+        ogs_fsm_dispatch(&amf_ue->ss_sm, e);
+        break;
+
+    case AMF_EVENT_SS_TIMER:
+        transaction = amf_find_ss_transaction_by_id(e->ss_transaction_id);
+        if(!transaction)
+        {
+            ogs_error("SS transaction has already been removed.");
+            break;
+        }
+
+        amf_ue = amf_ue_find_by_supi(transaction->supi);
+        if (!amf_ue) {
+            ogs_error("UE(amf_ue) Context has already been removed");
+            break;
+        }
+        e->amf_ue_id = amf_ue->id;
+
+        ogs_assert(OGS_FSM_STATE(&amf_ue->ss_sm));
+        ogs_fsm_dispatch(&amf_ue->ss_sm, e);
         break;
 
     default:

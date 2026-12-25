@@ -18,11 +18,22 @@
  */
 #include "sbi-path.h"
 #include "nlmf-build.h"
-#include "lcs-handler.h"
-#include "lcs-path.h"
+#include "ss-handler.h"
+#include "ss-path.h"
 
+/*
+ * amf_ss_handle_invoke_component - process an invoke component of a received SS message
+ *
+ * @amf_ue: target UE context
+ * @invoke: invoke component reference
+ * @transaction: target SS transaction where @invoke belongs to
+ *
+ * return: OGS_OK on success, OGS_ERROR otherwise
+ *
+ * NOTE: This function must start @transaction->inactivity.timer, if SS result can directly send to UE.
+ */
 int
-amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_transaction_t *transaction)
+amf_ss_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_transaction_t *transaction)
 {
     int rv;
     char *gmlc_id = NULL;
@@ -31,7 +42,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tr
     ogs_pkbuf_t *pkbuf = NULL;
     amf_location_request_t *location_request = NULL;
 
-    amf_lcs_build_param_t params;
+    amf_ss_build_param_t params;
 
     SS_LCS_MOLRArg_t *molr = NULL;
 
@@ -52,7 +63,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tr
         params.transaction_id = transaction->transaction_id;
         params.problem = SS_Reject__problem_PR_invokeProblem;
 
-        rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_reject, &params);
+        rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_reject, &params);
         ogs_expect(rv == OGS_OK);
         ogs_assert(rv == OGS_OK);
 
@@ -70,7 +81,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tr
         params.transaction_id = transaction->transaction_id;
         params.problem = SS_Reject__problem_PR_invokeProblem;
 
-        rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_reject, &params);
+        rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_reject, &params);
         ogs_expect(rv == OGS_OK);
         ogs_assert(rv == OGS_OK);
 
@@ -94,7 +105,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tr
                 params.transaction_id = transaction->transaction_id;
                 params.problem = SS_Reject__problem_PR_invokeProblem;
 
-                rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_reject, &params);
+                rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_reject, &params);
                 ogs_expect(rv == OGS_OK);
                 ogs_assert(rv == OGS_OK);
 
@@ -111,7 +122,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tr
                 params.invoke_id = invoke->invokeID;
                 params.transaction_id = transaction->transaction_id;
 
-                rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
+                rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
                 ogs_expect(rv == OGS_OK);
                 ogs_assert(rv == OGS_OK);
 
@@ -133,7 +144,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tr
                 params.invoke_id = invoke->invokeID;
                 params.transaction_id = transaction->transaction_id;
 
-                rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
+                rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
                 ogs_expect(rv == OGS_OK);
                 ogs_assert(rv == OGS_OK);
 
@@ -174,7 +185,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tr
                         params.invoke_id = invoke->invokeID;
                         params.transaction_id = transaction->transaction_id;
 
-                        rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
+                        rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
                         ogs_expect(rv == OGS_OK);
                         ogs_assert(rv == OGS_OK);
 
@@ -229,7 +240,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tr
                         params.invoke_id = invoke->invokeID;
                         params.transaction_id = transaction->transaction_id;
 
-                        rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
+                        rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
                         ogs_expect(rv == OGS_OK);
                         ogs_assert(rv == OGS_OK);
 
@@ -257,7 +268,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tr
                         params.invoke_id = invoke->invokeID;
                         params.transaction_id = transaction->transaction_id;
 
-                        rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
+                        rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
                         ogs_expect(rv == OGS_OK);
                         ogs_assert(rv == OGS_OK);
 
@@ -302,7 +313,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tr
                         params.invoke_id = invoke->invokeID;
                         params.transaction_id = transaction->transaction_id;
 
-                        rv = amf_lcs_send_to_ue(amf_ue, amf_lcs_build_return_error, &params);
+                        rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
                         ogs_expect(rv == OGS_OK);
                         ogs_assert(rv == OGS_OK);
 
@@ -314,7 +325,12 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tr
                     location_request->gmlc_id = gmlc_id;
                     gmlc_id = 0; //address is stored in LR now.
 
-                    /* Store location request ID in SS transaction */
+                    /* Store/Overwrite location request ID in SS transaction */
+                    if(transaction->data)
+                    {
+                        ogs_warn("[%s] Location request ID will be overwritten in SS transaction (ID=%d).",
+                                                                    amf_ue->supi, transaction->transaction_id);
+                    }
                     transaction->data = OGS_UINT_TO_POINTER(location_request->id);
 
                     /* Invoke DetermineLocation service towards selected LMF */
@@ -361,7 +377,7 @@ amf_lcs_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tr
             goto err;
     }
 
-    /* Store Invoke ID and operation code in SS transaction */
+    /* Store/Overwrite Invoke ID and operation code in SS transaction */
     transaction->invoke_id = invoke->invokeID;
     transaction->operation_code = invoke->opCode.choice.localValue;
 

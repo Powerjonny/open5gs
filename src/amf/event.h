@@ -45,9 +45,9 @@ typedef enum {
     AMF_EVENT_NGAP_LO_SCTP_COMM_UP,
     AMF_EVENT_NGAP_LO_CONNREFUSED,
 
-    AMF_EVENT_LCS_MESSAGE,
-    AMF_EVENT_LCS_TIMER,
-    AMF_EVENT_LCS_UE_POSITION,
+    AMF_EVENT_SS_MESSAGE,
+    AMF_EVENT_SS_TIMER,
+    AMF_EVENT_SS_UE_POSITION,
 
     AMF_EVENT_5GMM_MESSAGE,
     AMF_EVENT_5GMM_TIMER,
@@ -82,6 +82,7 @@ typedef struct amf_event_s {
     ogs_pool_id_t ran_ue_id;
     ogs_pool_id_t amf_ue_id;
     ogs_pool_id_t sess_id;
+    ogs_pool_id_t ss_transaction_id;
 
     ogs_timer_t *timer;
 } amf_event_t;

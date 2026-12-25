@@ -17,20 +17,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef AMF_LCS_PATH_H
-#define AMF_LCS_PATH_H
+#ifndef AMF_SS_PATH_H
+#define AMF_SS_PATH_H
 
 #include "context.h"
-#include "lcs-build.h"
+#include "ss-build.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-int amf_lcs_send_to_ue(amf_ue_t *amf_ue, ogs_pkbuf_t* (*build)(amf_lcs_build_param_t*), amf_lcs_build_param_t*);
+int amf_ss_send_to_ue(amf_ue_t *amf_ue, ogs_pkbuf_t* (*build)(amf_ss_build_param_t*), amf_ss_build_param_t*);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* AMF_LCS_PATH_H */
+#endif /* AMF_SS_PATH_H */

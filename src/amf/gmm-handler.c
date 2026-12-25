@@ -1552,15 +1552,15 @@ upcfg:
             pkbuf = ogs_pkbuf_alloc(NULL, ul_nas_transport->payload_container.length);
             if(!pkbuf)
             {
-                ogs_error("[%s] LCS message could not be converted.", amf_ue->supi);
+                ogs_error("[%s] SS message could not be converted.", amf_ue->supi);
                 err_cause = OGS_5GMM_CAUSE_PAYLOAD_WAS_NOT_FORWARDED;
                 goto err;
             }
             ogs_pkbuf_put(pkbuf, ul_nas_transport->payload_container.length);
             memcpy(pkbuf->data, ul_nas_transport->payload_container.buffer, ul_nas_transport->payload_container.length);
 
-            /* Pass created pkbuf to LCS state machine */
-            e = amf_event_new(AMF_EVENT_LCS_MESSAGE);
+            /* Pass created pkbuf to SS state machine */
+            e = amf_event_new(AMF_EVENT_SS_MESSAGE);
             ogs_assert(e);
             e->amf_ue_id = amf_ue->id;
             e->pkbuf = pkbuf;

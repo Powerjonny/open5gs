@@ -60,10 +60,10 @@ libamf_sources = files('''
     nas-path.c
     gmm-sm.c
 
-    lcs-sm.c
-    lcs-path.c
-    lcs-build.c
-    lcs-handler.c
+    ss-sm.c
+    ss-path.c
+    ss-build.c
+    ss-handler.c
 
     amf-sm.c
 
