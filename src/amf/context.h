@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019-2025 by Sukchan Lee <acetcom@gmail.com>
+ * Copyright (C) 2026 by Nico Kalis <nico.kalis@uni-rostock.de>
  *
  * This file is part of Open5GS.
  *
@@ -142,6 +143,12 @@ typedef struct amf_location_request_s {
     struct {
         SS_LCS_MOLRArg_t *arg;				/* MO-LR invoke parameter */
     } molr;
+
+    /* Location data (LMF response) */
+    union {
+        OpenAPI_location_data_ext_t *locDataExt;    /* This is set for MO-LR only */
+        OpenAPI_location_data_t *locData;           /* This is set otherwise. */
+    } result;
 } amf_location_request_t;
 
 typedef struct amf_context_s {

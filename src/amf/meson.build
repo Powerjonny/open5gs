@@ -41,6 +41,7 @@ libamf_sources = files('''
     nnrf-handler.c
 
     nlmf-build.c
+    nlmf-handler.c
 
     namf-build.c
     namf-handler.c

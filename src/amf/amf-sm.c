@@ -24,6 +24,7 @@
 #include "ngap-handler.h"
 #include "nnrf-handler.h"
 #include "namf-handler.h"
+#include "nlmf-handler.h"
 #include "namf-oam.h"
 #include "nsmf-handler.h"
 #include "nnssf-handler.h"
@@ -449,6 +450,7 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
                                                                   up_context->supi, sbi_message.res_status, up_context->id);
 						amf_remove_lcs_up_context(up_context);
                     }
+                    //TODO: store header field "Location" to get the subscription ID. Maybe, we need it later if we implement UPUnSubscribe (TS 29.572, 5.2.2.10)
                     break;
 
     	        DEFAULT
@@ -483,7 +485,7 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
                     /* Handling of DetermineLocation response */
                     if(sbi_message.res_status == OGS_SBI_HTTP_STATUS_OK)
                     {
-                        //TODO
+                        amf_nlmf_loc_handle_determine_location_response(&sbi_message, location_request);
                     }
 
                     /* Get target UE context */
@@ -524,8 +526,107 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
                                  * or triggered location in the UE.
                                  */
                                 case OGS_SBI_HTTP_STATUS_OK:
-                                    //TODO: continue based on MO-LR request type (location estimate, ...)
-                                    //TODO: Send location estimate to UE, check if GAD shape matches UE support. Falls nicht, error FacilityNotSupported + parameter
+                                    /*
+                                     * If no location data is assigned to the location request,
+                                     * the handling of DetermineLocation response failed. In this
+                                     * case, we send an error with positioningMethodFailure to UE.
+                                     */
+                                    if(!location_request->result.locDataExt)
+                                    {
+                                        goto posFailure;
+                                    }
+
+                                    /*
+                                     * TS 23.273, 6.2, step 7:
+                                     *
+                                     * If the location estimate was successfully obtained, the AMF invokes the
+                                     * Ngmlc_Location_LocationUpdate service operation towards to the VGMLC
+                                     * assigned in the step 2. The service operation carries the identity of the
+                                     * UE, the event causing the location estimate (5GC-MO-LR) and the location
+                                     * estimate, its age, obtained accuracy indication and the LCS QoS Class
+                                     * requested by the target UE. In addition, the service operation may include
+                                     * the pseudonym indicator, the identity of the LCS Client, AF ID, the GMLC
+                                     * address, the timestamp of the location estimate and the Service Type specified
+                                     * by the UE, if available.
+                                     */
+                                    ogs_assert(location_request->gmlc_id);
+                                    //TODO: GMLC update request
+                                    //TODO: Move the code below (until the successful delivery of ReturnResult message)
+                                    //TODO: to another place (e.g. SS state machine with new event, or handling GMLC response) because we have to wait for the response!!
+
+                                    /*
+                                     * TS 24.571, 5.2.2.1.2:
+                                     *
+                                     * If the network is unable to provide a location estimate due to
+                                     * lack of support in the UE for the type of shape of the location
+                                     * estimate, then it shall use the error FacilityNotSupported.
+                                     *
+                                     * In addition, TS 24.080 (lcs-MOLRRes comments) says:
+                                     *
+                                     * The locationEstimate and the add-locationEstimate parameters shall not be sent if
+                                     * the supportedGADShapes parameter has been received in LCS-MOLRArg
+                                     * and the shape encoded in locationEstimate or add-LocationEstimate is not marked
+                                     * as supported in supportedGADShapes. In such a case LCS-MOLRArg
+                                     * shall be rejected with error FacilityNotSupported with additional indication
+                                     * shapeOfLocationEstimateNotSupported.
+                                     */
+                                    if(location_request->molr.arg->supportedGADShapes)
+                                    {
+                                        ogs_assert(location_request->molr.arg->supportedGADShapes->buf);
+                                        ogs_assert(location_request->result.locDataExt->location_estimate->shape);
+
+                                        /*
+                                         * Bit matching against GAD shape bit string of MO-LR argument:
+                                         *
+                                         * |a|b|c|d|e|f|0| = GAD bit string in MO-LR argument
+                                         *
+                                         * a = POINT, b = POINT with uncertainty circle, ... .
+                                         *
+                                         * @locDataExt->location_estimate->shape values are
+                                         * defined in lib/sbi/openapi/model/supported_gad_shapes.h.
+                                         *
+                                         * We can find out by using bitwise AND, if the result shape is supported by the UE.
+                                         */
+                                        if((location_request->molr.arg->supportedGADShapes->buf[0]
+                                            & (1 << (8 - location_request->result.locDataExt->location_estimate->shape))) == 0)
+                                        {
+                                            params.code = SS_GSMMAPLocalErrorcode_facilityNotSupported;
+                                            params.transaction_id = transaction->transaction_id;
+                                            params.invoke_id = transaction->invoke_id;
+                                            params.build = amf_ss_build_facility_not_supported;
+
+                                            rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
+                                            ogs_expect(rv == OGS_OK);
+                                            ogs_assert(rv == OGS_OK);
+
+                                            /* Start inactivity timer with @count = 1 (because we already sent a RELEASE COMPLETE here) */
+                                            transaction->inactivity.count = 1;
+                                            ogs_timer_start(transaction->inactivity.timer, amf_timer_cfg(AMF_TIMER_SS_INACTIVITY)->duration);
+                                            break;
+                                        }
+                                    }
+
+                                    /*
+                                     * TS 24.571, 5.2.2.1.2:
+                                     *
+                                     * The network shall pass the result of the location procedure
+                                     * to the UE by sending a FACILITY message to the UE containing
+                                     * an lcs-MOLR return result component.
+                                     */
+                                    params.code = SS_GSMMAPOperationLocalvalue_lcs_MOLR;
+                                    params.transaction_id = transaction->transaction_id;
+                                    params.invoke_id = transaction->invoke_id;
+                                    params.build = amf_ss_build_lcs_molr_res;
+                                    params.data = (void*) location_request->result.locDataExt;
+
+                                    rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_result, &params);
+                                    ogs_expect(rv == OGS_OK);
+                                    ogs_assert(rv == OGS_OK);
+
+                                    /* Set inactivity timer count to zero, so that further FACILITY messages can be received. */
+                                    transaction->inactivity.count = 0;
+                                    ogs_timer_start(transaction->inactivity.timer, amf_timer_cfg(AMF_TIMER_SS_INACTIVITY)->duration);
+
                                     break;
 
                                 /*
@@ -589,6 +690,7 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
                                     break;
 
                                 default:
+posFailure:
                                     /*
                                      * If there is an existing SS transaction, we send an error message
                                      * with positionMethodFailure indicator, as mentioned in TS 24.080, 4.3.2.29:

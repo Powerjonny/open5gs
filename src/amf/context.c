@@ -3402,6 +3402,22 @@ amf_remove_location_request(amf_location_request_t *location_request)
         ogs_free(location_request->molr.arg);
     }
 
+    /* Free received location data if present */
+    if(location_request->type == LOCATION_REQUEST_MOBILE_ORIGINATED)
+    {
+        if(location_request->result.locDataExt)
+        {
+            OpenAPI_location_data_ext_free(location_request->result.locDataExt);
+        }
+    }
+    else
+    {
+        if(location_request->result.locData)
+        {
+            OpenAPI_location_data_free(location_request->result.locData);
+        }
+    }
+
     ogs_pool_id_free(&amf_location_request_pool, location_request);
 }
 
