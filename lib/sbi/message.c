@@ -237,6 +237,8 @@ void ogs_sbi_message_free(ogs_sbi_message_t *message)
         OpenAPI_up_subscription_free(message->UpSubscription);
     if (message->LocationData)
         OpenAPI_location_data_ext_free(message->LocationData);
+    if (message->LocationUpdateData)
+        OpenAPI_loc_update_data_free(message->LocationUpdateData);
     if (message->UeN1N2Subscription)
         OpenAPI_ue_n1_n2_info_subscription_create_data_free(message->UeN1N2Subscription);
     if (message->UeN1N2SubscriptionCreated)
@@ -1752,6 +1754,9 @@ static char *build_json(ogs_sbi_message_t *message)
     } else if (message->LocationData) {
 		item = OpenAPI_location_data_ext_convertToJSON(message->LocationData);
 		ogs_assert(item);
+    } else if (message->LocationUpdateData) {
+        item = OpenAPI_loc_update_data_convertToJSON(message->LocationUpdateData);
+        ogs_assert(item);
     } else if (message->UeN1N2Subscription) {
 		item = OpenAPI_ue_n1_n2_info_subscription_create_data_convertToJSON(message->UeN1N2Subscription);
 		ogs_assert(item);
@@ -2440,6 +2445,33 @@ static int parse_json(ogs_sbi_message_t *message,
                     rv = OGS_ERROR;
                     ogs_error("Unknown resource name [%s]",
                             message->h.resource.component[1]);
+                END
+                break;
+
+            DEFAULT
+                rv = OGS_ERROR;
+                ogs_error("Unknown resource name [%s]",
+                        message->h.resource.component[0]);
+            END
+            break;
+
+    CASE(OGS_SBI_SERVICE_NAME_NGMLC_LOC)
+        SWITCH(message->h.resource.component[0])
+            CASE(OGS_SBI_RESOURCE_NAME_LOCATION_UPDATE)
+                SWITCH(message->h.method)
+                CASE(OGS_SBI_HTTP_METHOD_POST)
+                    if (message->res_status == 0) {
+                        message->LocationUpdateData =
+                            OpenAPI_loc_update_data_parseFromJSON(item);
+                        if (!message->LocationUpdateData) {
+                            rv = OGS_ERROR;
+                            ogs_error("JSON parse error");
+                        }
+                    }
+                    break;
+                DEFAULT
+                    rv = OGS_ERROR;
+                    ogs_error("Unknown method [%s]", message->h.method);
                 END
                 break;
 

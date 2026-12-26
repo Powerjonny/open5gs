@@ -43,6 +43,8 @@ libamf_sources = files('''
     nlmf-build.c
     nlmf-handler.c
 
+    ngmlc-build.c
+
     namf-build.c
     namf-handler.c
     namf-oam.c

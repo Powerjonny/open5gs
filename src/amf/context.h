@@ -126,7 +126,7 @@ typedef enum {
 	LOCATION_REQUEST_MOBILE_TERMINATED,
 	LOCATION_REQUEST_MOBILE_ORIGINATED,
 	/* --- adding more LR types here if specified --- */
-	LOCATION_REQUEST_TYPE_INVALID /* this is just a dummy to get the highest possible value for a LR type */
+	LOCATION_REQUEST_TYPE_MAX
 } ogs_location_request_type_t;
 
 typedef struct amf_location_request_s {

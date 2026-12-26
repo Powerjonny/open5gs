@@ -258,6 +258,7 @@ ANY_t* amf_ss_build_lcs_molr_res(void *data)
     SS_LCS_MOLRRes_t param;
     ANY_t *result = NULL;
     ogs_pkbuf_t *pkbuf = NULL;
+//    OpenAPI_location_data_ext_t *locationData = NULL;
 
     /* Allocate a new pkbuf structure */
     pkbuf = ogs_pkbuf_alloc(NULL, OGS_MAX_SDU_LEN);
@@ -270,7 +271,9 @@ ANY_t* amf_ss_build_lcs_molr_res(void *data)
     /* If data is set, we initialize the corresponding fields */
     if(data)
     {
-        //TODO
+        //locationData = (OpenAPI_location_data_ext_t*) data;
+
+        //TODO: Implement coding of GAD shape (TS 23.032)!
     }
 
     /* ASN.1 encoding of target parameter */

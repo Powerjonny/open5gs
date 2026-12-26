@@ -102,9 +102,9 @@
 #include "model/ue_reg_status_update_rsp_data.h"
 #include "model/status_notification.h"
 #include "model/provisioned_data_sets.h"
-/*NLMF-LOC specific headers*/
 #include "model/input_data.h"
 #include "model/location_data_ext.h"
+#include "model/loc_update_data.h"
 #include "model/ue_n1_n2_info_subscription_create_data.h"
 #include "model/ue_n1_n2_info_subscription_created_data.h"
 #include "model/up_config.h"
