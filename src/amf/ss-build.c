@@ -44,7 +44,7 @@ ogs_pkbuf_t* amf_ss_build_return_error(amf_ss_build_param_t *params)
     component.choice.returnError->errorCode.present = SS_MAP_ERROR_PR_localValue;
     component.choice.returnError->errorCode.choice.localValue = params->code;
 
-    /* Adding ReturnError parameter using passed build function */
+    /* Adding ReturnError parameter if build callback is assigned */
     if(params->build)
     {
         component.choice.returnError->parameter = params->build(params->data);
@@ -95,7 +95,7 @@ ogs_pkbuf_t* amf_ss_build_return_result(amf_ss_build_param_t *params)
     component.choice.returnResultLast->resultretres->opCode.present = SS_MAP_OPERATION_PR_localValue;
     component.choice.returnResultLast->resultretres->opCode.choice.localValue = params->code;
 
-    /* Adding parameter if build function is passed */
+    /* Adding parameter if build callback is assigned */
     if(params->build)
     {
         component.choice.returnResultLast->resultretres->returnparameter = params->build(params->data);
@@ -255,6 +255,36 @@ ANY_t* amf_ss_build_facility_not_supported(void* data)
 
 ANY_t* amf_ss_build_lcs_molr_res(void *data)
 {
-    //TODO
-    return NULL;
+    SS_LCS_MOLRRes_t param;
+    ANY_t *result = NULL;
+    ogs_pkbuf_t *pkbuf = NULL;
+
+    /* Allocate a new pkbuf structure */
+    pkbuf = ogs_pkbuf_alloc(NULL, OGS_MAX_SDU_LEN);
+    ogs_assert(pkbuf);
+    ogs_pkbuf_put(pkbuf, OGS_MAX_SDU_LEN);
+
+    /* Initialize FacilityNotSupported IE */
+    memset(&param, 0, sizeof(param));
+
+    /* If data is set, we initialize the corresponding fields */
+    if(data)
+    {
+        //TODO
+    }
+
+    /* ASN.1 encoding of target parameter */
+    pkbuf = ogs_asn_encode_der(&asn_DEF_SS_LCS_MOLRRes, (void*)&param);
+    ogs_assert(pkbuf);
+
+    /* Create result structure */
+    result = ogs_calloc(1, sizeof(ANY_t));
+    ogs_assert(result);
+    result->buf = ogs_calloc(pkbuf->len, sizeof(uint8_t));
+    memcpy(result->buf, pkbuf->data, pkbuf->len);
+    result->size = pkbuf->len;
+
+    ogs_pkbuf_free(pkbuf);
+
+    return result;
 }

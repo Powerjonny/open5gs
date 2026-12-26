@@ -480,20 +480,28 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
                     location_request = amf_find_location_request_by_id(OGS_POINTER_TO_UINT(sbi_xact->user_data));
                     ogs_assert(location_request);
 
+                    /* Handling of DetermineLocation response */
+                    if(sbi_message.res_status == OGS_SBI_HTTP_STATUS_OK)
+                    {
+                        //TODO
+                    }
 
-                    //TODO: 1. DetermineLocation response auswerten (also nur HTTP 200 (OK))
-                    //TODO: Dann weiter mit: Fallunterscheidung LR Typ: je nach Typ bestimmte Aktionen (z.B. MO-LR => SS Transaktionen);
-                    //TODO: Fuer jeden LR typ dann weiter mit HTTP response code und entsprechend Aktionen ableiten.
-                    //TODO: Im AMF context: Wenn UE context (amf_ue) entfernt wird, auch alle Transaktionen entfernen. D.h. wenn es amf_ue nicht mehr gibt, gibt es für dieses UE auch keine Transaktionen mehr :-)
-
+                    /* Get target UE context */
                     amf_ue = amf_ue_find_by_supi(location_request->supi);
+                    if(!amf_ue)
+                    {
+                        ogs_warn("[%s] UE context was already removed. Remove location request (LCS ID=%d).",
+                                                                    location_request->supi, location_request->id);
+                        goto end;
+                    }
 
-                    //TODO: Continue based on LR type (MO-LR, NI-LR, ...)
+                    /* Continue based on LR type (MO-LR, NI-LR, ...) */
                     switch(location_request->type)
                     {
                         case LOCATION_REQUEST_MOBILE_ORIGINATED:
                             /* Looking for the corresponding SS transaction */
                             amf_find_ss_transaction_by_supi(location_request->supi, &list);
+                            ogs_assert(ogs_list_count(&list));
                             ogs_list_for_each(&list, transaction) {
                                 ogs_assert(transaction);
 
@@ -502,14 +510,10 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
                                     break;
                                 }
                             }
+                            ogs_assert(OGS_POINTER_TO_UINT(transaction->data) == location_request->id);
 
-                            if(transaction && OGS_POINTER_TO_UINT(transaction->data) != location_request->id)
-                            {
-                                ogs_warn("[%s] SS transaction for location request (LCS ID=%d) was already removed.", location_request->supi, location_request->id);
-                                transaction = NULL;
-                            }
-
-                            /* Processing of DetermineLocation response message */
+                            /* Handling corresponding SS transaction */
+                            memset(&params, 0, sizeof(amf_ss_build_param_t));
                             switch(sbi_message.res_status)
                             {
                                 /*
@@ -535,12 +539,53 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
                                     if(location_request->molr.arg->molr_Type != SS_LCS_MOLRArg__molr_Type_assistanceData)
                                     {
                                         ogs_error("[%s] DetermineLocation response received for a MO-LR that did not request assistance data.", location_request->supi);
-                                        //TODO: Which MO-LR response will we send?
-                                    }
-                                    //TS 38.305, 7.3.3 and TS 24.571, 5.2.2.1 and TS 24.080, p. 42 (lcs-MOLRRes) imply that the lcs-MOLRRes is included but without added fields ("empty"), because all fields are optional... .
-                                    // TS 23.273, 6.2, step 6: If the UE is requesting assistance data, steps 7 - 12 are skipped. So, there is a MO-LR response.
 
-                                    //TODO: Send ReturnResult message with "empty" lcs-MOLRRes parameter. + start inactivity timer with count = 0
+                                        /*
+                                         * We send an error message with "unexpectedDataValue" to UE.
+                                         *
+                                         * TS 24.080, 4.3.2.11:
+                                         *
+                                         * This error is returned by the network when it receives a parameter
+                                         * with an unexpected value, without type violation.
+                                         */
+                                        params.code = SS_GSMMAPLocalErrorcode_unexpectedDataValue;
+                                        params.transaction_id = transaction->transaction_id;
+                                        params.invoke_id = transaction->invoke_id;
+
+                                        rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
+                                        ogs_expect(rv == OGS_OK);
+                                        ogs_assert(rv == OGS_OK);
+
+                                        /* Start inactivity timer with @count = 1 (because we already sent a RELEASE COMPLETE here) */
+                                        transaction->inactivity.count = 1;
+                                    }
+
+                                    else
+                                    {
+                                        /*
+                                         * In this case, the standard is not entirely clear. We will send a ReturnResult component
+                                         * as part of a FACILITY message to the UE. This is due to TS 38.305, 7.3.3, and TS 24.571, 5.2.2.1,
+                                         * where a MO-LR response is always sent. In addition, TS 23.372, 6.2, step 6 says:
+                                         *
+                                         * "If the UE is requesting assistance data, steps 7 - 12 are skipped." Therefore, step 13 (MO-LR response)
+                                         * shall be executed. This corresponds to the fact that TS 24.080, (lcs-MOLRRes ASN.1 spec) indicates that
+                                         * all lcs-MOLRRes fields are marked as optional.
+                                         */
+                                        params.code = SS_GSMMAPOperationLocalvalue_lcs_MOLR;
+                                        params.transaction_id = transaction->transaction_id;
+                                        params.invoke_id = transaction->invoke_id;
+                                        params.build = amf_ss_build_lcs_molr_res;
+
+                                        rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_result, &params);
+                                        ogs_expect(rv == OGS_OK);
+                                        ogs_assert(rv == OGS_OK);
+
+                                        /* Set inactivity timer count to zero, so that further FACILITY messages can be received. */
+                                        transaction->inactivity.count = 0;
+                                    }
+
+                                    /* Start inactivity timer for SS transaction */
+                                    ogs_timer_start(transaction->inactivity.timer, amf_timer_cfg(AMF_TIMER_SS_INACTIVITY)->duration);
                                     break;
 
                                 default:
@@ -553,25 +598,20 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
                                      * obtained satisfies the requested LCS QoS or if requested LCS assistance data
                                      * could not be transferred.
                                      */
-                                    if(transaction)
-                                    {
-                                        memset(&params, 0, sizeof(amf_ss_build_param_t));
-                                        params.code = SS_GSMMAPLocalErrorcode_positionMethodFailure;
-                                        params.transaction_id = transaction->transaction_id;
-                                        params.invoke_id = transaction->invoke_id;
+                                    params.code = SS_GSMMAPLocalErrorcode_positionMethodFailure;
+                                    params.transaction_id = transaction->transaction_id;
+                                    params.invoke_id = transaction->invoke_id;
 
-                                        rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
-                                        ogs_expect(rv == OGS_OK);
-                                        ogs_assert(rv == OGS_OK);
+                                    rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
+                                    ogs_expect(rv == OGS_OK);
+                                    ogs_assert(rv == OGS_OK);
 
-                                        /* Start inactivity timer with @count = 1 (because we already sent a RELEASE COMPLETE here) */
-                                        transaction->inactivity.count = 1;
-                                        ogs_timer_start(transaction->inactivity.timer, amf_timer_cfg(AMF_TIMER_SS_INACTIVITY)->duration);
-                                    }
+                                    /* Start inactivity timer with @count = 1 (because we already sent a RELEASE COMPLETE here) */
+                                    transaction->inactivity.count = 1;
+                                    ogs_timer_start(transaction->inactivity.timer, amf_timer_cfg(AMF_TIMER_SS_INACTIVITY)->duration);
 
                                     break;
                             }
-
                             break;
 
                         case LOCATION_REQUEST_NETWORK_INDUCED:

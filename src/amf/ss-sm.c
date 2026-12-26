@@ -190,10 +190,8 @@ void ss_state_operational(ogs_fsm_t *s, amf_event_t *e)
                          * because RELEASE COMPLETE with error was already sent to UE (@rv != OGS_OK).
                          */
                         transaction->inactivity.count = 1;
+                        ogs_timer_start(transaction->inactivity.timer, amf_timer_cfg(AMF_TIMER_SS_INACTIVITY)->duration);
                     }
-
-                    /* Restart SS transaction inactivity timer */
-                    ogs_timer_start(transaction->inactivity.timer, amf_timer_cfg(AMF_TIMER_SS_INACTIVITY)->duration);
                     break;
 
                 case SS_MESSAGE_TYPE_PS_REGISTER:

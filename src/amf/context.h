@@ -74,6 +74,16 @@ typedef struct amf_ss_transaction_s
 {
     ogs_lnode_t lnode;
 
+#define AMF_UE_CLEAR_SS_TRANSACTION(__aMF_uE, __aMF_cTX) \
+    do { \
+        amf_ss_transaction_t *transaction = NULL; \
+        ogs_list_for_each(&((__aMF_cTX)->ss_transaction_list), transaction) { \
+            if(strcmp((__aMF_uE)->supi, transaction->supi) == 0) \
+            { \
+                amf_remove_ss_transaction(transaction); \
+            } \
+        } \
+    } while(0);
     ogs_pool_id_t id;                   /* internal ID */
 
     char *supi;                         /* SUPI of corresponding UE */

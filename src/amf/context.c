@@ -1739,6 +1739,9 @@ void amf_ue_remove(amf_ue_t *amf_ue)
     /* Clear 5GSM Message */
     AMF_UE_CLEAR_5GSM_MESSAGE(amf_ue);
 
+    /* Clear SS Transactions */
+    AMF_UE_CLEAR_SS_TRANSACTION(amf_ue, &self);
+
     OpenAPI_list_free(amf_ue->rat_restrictions);
     OpenAPI_list_free(amf_ue->to_release_session_list);
 
