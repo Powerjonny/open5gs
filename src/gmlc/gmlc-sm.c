@@ -21,6 +21,8 @@
 #include "context.h"
 #include "event.h"
 
+#include "ngmlc-handler.h"
+
 void gmlc_state_initial(ogs_fsm_t *s, gmlc_event_t *e)
 {
     gmlc_sm_debug(e);
@@ -142,10 +144,10 @@ void gmlc_state_operational(ogs_fsm_t *s, gmlc_event_t *e)
             CASE(OGS_SBI_RESOURCE_NAME_LOCATION_UPDATE)
                 SWITCH(message.h.method)
                 CASE(OGS_SBI_HTTP_METHOD_POST)
-				    //rv = lmf_nlmf_handle_determine_location(stream, &message);
-                    //if (rv != OGS_OK) {
-                    //    ogs_error("lmf_nlmf_handle_determine_location() failed");
-                    //}
+				    rv = gmlc_ngmlc_handle_location_update(stream, &message);
+                    if (rv != OGS_OK) {
+                        ogs_error("gmlc_ngmlc_handle_location_update() failed");
+                    }
                     break;
 
                 DEFAULT

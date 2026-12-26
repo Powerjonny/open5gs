@@ -23,6 +23,8 @@ libgmlc_sources = files('''
     timer.c
     sbi-path.c
 
+    ngmlc-handler.c
+
     nnrf-handler.c
 '''.split())
 
