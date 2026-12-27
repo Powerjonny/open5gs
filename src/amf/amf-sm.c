@@ -1289,13 +1289,6 @@ end:
             ogs_assert(sbi_object_id >= OGS_MIN_POOL_ID &&
                     sbi_object_id <= OGS_MAX_POOL_ID);
 
-            if (sbi_xact->user_data) {
-                amf_sbi_xact_ctx_t *ctx = sbi_xact->user_data;
-
-                if (ctx->ran_ue_id != OGS_INVALID_POOL_ID)
-                    ran_ue_id = ctx->ran_ue_id;
-            }
-
             service_type = sbi_xact->service_type;
             requester_nf_type = sbi_xact->requester_nf_type;
             discovery_option = sbi_xact->discovery_option;
@@ -1369,6 +1362,13 @@ end:
 
                 ogs_error("[%s:%s:%d:%d] Cannot receive SBI message",
                         amf_ue->supi, amf_ue->suci, sess->psi, sess->pti);
+
+                if (sbi_xact->user_data) {
+                    amf_sbi_xact_ctx_t *ctx = sbi_xact->user_data;
+
+                    if (ctx->ran_ue_id != OGS_INVALID_POOL_ID)
+                        ran_ue_id = ctx->ran_ue_id;
+                }
 
                 if (ran_ue_id < OGS_MIN_POOL_ID ||
                     ran_ue_id > OGS_MAX_POOL_ID) {
