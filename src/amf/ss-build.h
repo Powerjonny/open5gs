@@ -32,6 +32,7 @@ extern "C" {
  * @code: operation or error code
  * @invoke_id: Invoke ID for which the SS response message is generated.
  * @transaction_id: Transaction identifier for which the SS message is generated.
+ * @extended_facility: true, if target UE supports the ExtendedFacility IE (TS 24.080, 3.8)
  * @problem: problem type (amf_ss_build_reject only!)
  * @build: callback function for an optional SS message component parameter
  * @data: addititional parameter for @build
@@ -41,6 +42,7 @@ typedef struct amf_ss_build_param_s
     long code;
     long invoke_id;
     uint8_t transaction_id;
+    bool extended_facility;
     SS_Reject__problem_PR problem;
     ANY_t* (*build)(void*);
     void *data;

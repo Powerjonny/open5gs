@@ -104,19 +104,6 @@ void ss_state_operational(ogs_fsm_t *s, amf_event_t *e)
             }
             break;
 
-        case AMF_EVENT_SS_UE_POSITION:
-            /*
-             * TS 24.080, p. 42 (lcs-MOLRRes):
-             *
-             * The locationEstimate and the add-locationEstimate parameters shall not be sent if
-             * the supportedGADShapes parameter has been received in LCS-MOLRArg
-             * and the shape encoded in locationEstimate or add-LocationEstimate is not marked
-             * as supported in supportedGADShapes. In such a case LCS-MOLRArg
-             * shall be rejected with error FacilityNotSupported with additional indication
-             * shapeOfLocationEstimateNotSupported.
-             */
-            break;
-
         case AMF_EVENT_SS_MESSAGE:
             ogs_assert(e->pkbuf);
             ogs_assert(e->amf_ue_id);

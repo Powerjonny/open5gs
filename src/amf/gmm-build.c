@@ -128,6 +128,7 @@ ogs_pkbuf_t *gmm_build_registration_accept(amf_ue_t *amf_ue)
     network_feature_support->length = 4;
     network_feature_support->
         ims_voice_over_ps_session_over_3gpp_access_indicator = 1;
+    network_feature_support->ef5l = 1; // support for ExtendedFacility IE as part of 5G LCS
 
     /* Adding LCS and LCS-UPP support including multiple LCS-UP connections depending on available LMF's */
 	if(ogs_list_count(&ogs_sbi_self()->nf_instance_list))

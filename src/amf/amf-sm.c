@@ -486,6 +486,7 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
                                     params.code = SS_GSMMAPLocalErrorcode_facilityNotSupported;
                                     params.transaction_id = transaction->transaction_id;
                                     params.invoke_id = transaction->invoke_id;
+                                    params.extended_facility = amf_ue->gmm_capability.ef5l;
                                     params.build = amf_ss_build_facility_not_supported;
 
                                     rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
@@ -509,6 +510,7 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
                             params.code = SS_GSMMAPOperationLocalvalue_lcs_MOLR;
                             params.transaction_id = transaction->transaction_id;
                             params.invoke_id = transaction->invoke_id;
+                            params.extended_facility = amf_ue->gmm_capability.ef5l;
                             params.build = amf_ss_build_lcs_molr_res;
                             params.data = (void*) location_request->result.locDataExt;
 
@@ -738,6 +740,7 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
                                         params.code = SS_GSMMAPLocalErrorcode_unexpectedDataValue;
                                         params.transaction_id = transaction->transaction_id;
                                         params.invoke_id = transaction->invoke_id;
+                                        params.extended_facility = amf_ue->gmm_capability.ef5l;
 
                                         rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
                                         ogs_expect(rv == OGS_OK);
@@ -761,6 +764,7 @@ void amf_state_operational(ogs_fsm_t *s, amf_event_t *e)
                                         params.code = SS_GSMMAPOperationLocalvalue_lcs_MOLR;
                                         params.transaction_id = transaction->transaction_id;
                                         params.invoke_id = transaction->invoke_id;
+                                        params.extended_facility = amf_ue->gmm_capability.ef5l;
                                         params.build = amf_ss_build_lcs_molr_res;
 
                                         rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_result, &params);
@@ -789,6 +793,7 @@ posFailure:
                                     params.code = SS_GSMMAPLocalErrorcode_positionMethodFailure;
                                     params.transaction_id = transaction->transaction_id;
                                     params.invoke_id = transaction->invoke_id;
+                                    params.extended_facility = amf_ue->gmm_capability.ef5l;
 
                                     rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
                                     ogs_expect(rv == OGS_OK);
@@ -1696,7 +1701,6 @@ end:
         break;
 
     case AMF_EVENT_SS_MESSAGE:
-    case AMF_EVENT_SS_UE_POSITION:
         amf_ue = amf_ue_find_by_id(e->amf_ue_id);
         if (!amf_ue) {
             ogs_error("UE(amf_ue) Context has already been removed");

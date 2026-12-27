@@ -54,13 +54,27 @@ ogs_pkbuf_t* amf_ss_build_return_error(amf_ss_build_param_t *params)
     /* ASN.1 DER encoding of ReturnError component */
     pkbuf = ogs_asn_encode_der(&asn_DEF_SS_Component, (void*)&component);
     ogs_assert(pkbuf);
-    ogs_assert(pkbuf->len <= SS_COMPONENT_SIZE_MAX);
 
-    /* Adding component as Facility IE to RELEASE COMPLETE message */
-    message.choice.complete.presencemask |= SS_RELEASE_COMPLETE_FACILITY_PRESENT;
-    message.choice.complete.facility.iei = SS_FACILITY_IEI;
-    message.choice.complete.facility.length = pkbuf->len;
-    memcpy(message.choice.complete.facility.components, pkbuf->data, pkbuf->len);
+    /* Adding component to RELEASE COMPLETE message */
+    if(pkbuf->len > SS_COMPONENT_SIZE_MAX)
+    {
+        /* ExtendedFacility IE */
+        ogs_assert(params->extended_facility);
+
+        message.choice.complete.presencemask |= SS_RELEASE_COMPLETE_EXTENDED_FACILITY_PRESENT;
+        message.choice.complete.extfacility.iei = SS_EXTENDED_FACILITY_IEI;
+        message.choice.complete.extfacility.length = pkbuf->len;
+        memcpy(message.choice.complete.extfacility.components, pkbuf->data, pkbuf->len);
+    }
+
+    else
+    {
+        /* Facility IE */
+        message.choice.complete.presencemask |= SS_RELEASE_COMPLETE_FACILITY_PRESENT;
+        message.choice.complete.facility.iei = SS_FACILITY_IEI;
+        message.choice.complete.facility.length = pkbuf->len;
+        memcpy(message.choice.complete.facility.components, pkbuf->data, pkbuf->len);
+    }
     ogs_pkbuf_free(pkbuf);
 
     /* Encode SS message */
@@ -105,11 +119,25 @@ ogs_pkbuf_t* amf_ss_build_return_result(amf_ss_build_param_t *params)
     /* ASN.1 DER encoding of ReturnError component */
     pkbuf = ogs_asn_encode_der(&asn_DEF_SS_Component, (void*)&component);
     ogs_assert(pkbuf);
-    ogs_assert(pkbuf->len <= SS_COMPONENT_SIZE_MAX);
 
     /* Adding component to FACILITY message */
-    message.choice.facility.facility.length = pkbuf->len;
-    memcpy(message.choice.facility.facility.components, pkbuf->data, pkbuf->len);
+    if(pkbuf->len > SS_COMPONENT_SIZE_MAX)
+    {
+        /* ExtendedFacility IE */
+        ogs_assert(params->extended_facility);
+
+        message.choice.facility.presencemask |= SS_FACILITY_EXTENDED_FACILITY_PRESENT;
+        message.choice.facility.extfacility.iei = SS_EXTENDED_FACILITY_IEI;
+        message.choice.facility.extfacility.length = pkbuf->len;
+        memcpy(message.choice.facility.extfacility.components, pkbuf->data, pkbuf->len);
+    }
+
+    else
+    {
+        /* Facility IE */
+        message.choice.facility.facility.length = pkbuf->len;
+        memcpy(message.choice.facility.facility.components, pkbuf->data, pkbuf->len);
+    }
     ogs_pkbuf_free(pkbuf);
 
     /* Encode SS message */
@@ -177,13 +205,26 @@ ogs_pkbuf_t* amf_ss_build_reject(amf_ss_build_param_t *params)
     /* ASN.1 DER encoding of ReturnError component */
     pkbuf = ogs_asn_encode_der(&asn_DEF_SS_Component, (void*)&component);
     ogs_assert(pkbuf);
-    ogs_assert(pkbuf->len <= SS_COMPONENT_SIZE_MAX);
 
-    /* Adding component as Facility IE to RELEASE COMPLETE message */
-    message.choice.complete.presencemask |= SS_RELEASE_COMPLETE_FACILITY_PRESENT;
-    message.choice.complete.facility.iei = SS_FACILITY_IEI;
-    message.choice.complete.facility.length = pkbuf->len;
-    memcpy(message.choice.complete.facility.components, pkbuf->data, pkbuf->len);
+    /* Adding component to RELEASE COMPLETE message */
+    if(pkbuf->len > SS_COMPONENT_SIZE_MAX)
+    {
+        /* ExtendedFacility IE */
+        ogs_assert(params->extended_facility);
+
+        message.choice.complete.presencemask |= SS_RELEASE_COMPLETE_EXTENDED_FACILITY_PRESENT;
+        message.choice.complete.extfacility.iei = SS_EXTENDED_FACILITY_IEI;
+        message.choice.complete.extfacility.length = pkbuf->len;
+        memcpy(message.choice.complete.extfacility.components, pkbuf->data, pkbuf->len);
+    }
+
+    else
+    {
+        message.choice.complete.presencemask |= SS_RELEASE_COMPLETE_FACILITY_PRESENT;
+        message.choice.complete.facility.iei = SS_FACILITY_IEI;
+        message.choice.complete.facility.length = pkbuf->len;
+        memcpy(message.choice.complete.facility.components, pkbuf->data, pkbuf->len);
+    }
     ogs_pkbuf_free(pkbuf);
 
     /* Encode SS message */

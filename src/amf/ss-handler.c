@@ -60,6 +60,7 @@ amf_ss_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tra
         params.invoke_id = invoke->invokeID;
         params.transaction_id = transaction->transaction_id;
         params.problem = SS_Reject__problem_PR_invokeProblem;
+        params.extended_facility = amf_ue->gmm_capability.ef5l;
 
         rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_reject, &params);
         ogs_expect(rv == OGS_OK);
@@ -78,6 +79,7 @@ amf_ss_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tra
         params.invoke_id = invoke->invokeID;
         params.transaction_id = transaction->transaction_id;
         params.problem = SS_Reject__problem_PR_invokeProblem;
+        params.extended_facility = amf_ue->gmm_capability.ef5l;
 
         rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_reject, &params);
         ogs_expect(rv == OGS_OK);
@@ -102,6 +104,7 @@ amf_ss_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tra
                 params.invoke_id = invoke->invokeID;
                 params.transaction_id = transaction->transaction_id;
                 params.problem = SS_Reject__problem_PR_invokeProblem;
+                params.extended_facility = amf_ue->gmm_capability.ef5l;
 
                 rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_reject, &params);
                 ogs_expect(rv == OGS_OK);
@@ -119,6 +122,7 @@ amf_ss_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tra
                 params.code = SS_GSMMAPLocalErrorcode_systemFailure;
                 params.invoke_id = invoke->invokeID;
                 params.transaction_id = transaction->transaction_id;
+                params.extended_facility = amf_ue->gmm_capability.ef5l;
 
                 rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
                 ogs_expect(rv == OGS_OK);
@@ -141,6 +145,7 @@ amf_ss_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tra
                 params.code = SS_GSMMAPLocalErrorcode_systemFailure;
                 params.invoke_id = invoke->invokeID;
                 params.transaction_id = transaction->transaction_id;
+                params.extended_facility = amf_ue->gmm_capability.ef5l;
 
                 rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
                 ogs_expect(rv == OGS_OK);
@@ -182,6 +187,7 @@ amf_ss_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tra
                         params.code = SS_GSMMAPLocalErrorcode_dataMissing;
                         params.invoke_id = invoke->invokeID;
                         params.transaction_id = transaction->transaction_id;
+                        params.extended_facility = amf_ue->gmm_capability.ef5l;
 
                         rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
                         ogs_expect(rv == OGS_OK);
@@ -234,6 +240,7 @@ amf_ss_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tra
                         params.code = SS_GSMMAPLocalErrorcode_systemFailure;
                         params.invoke_id = invoke->invokeID;
                         params.transaction_id = transaction->transaction_id;
+                        params.extended_facility = amf_ue->gmm_capability.ef5l;
 
                         rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
                         ogs_expect(rv == OGS_OK);
@@ -262,6 +269,7 @@ amf_ss_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tra
                         params.code = SS_GSMMAPLocalErrorcode_ss_SubscriptionViolation;
                         params.invoke_id = invoke->invokeID;
                         params.transaction_id = transaction->transaction_id;
+                        params.extended_facility = amf_ue->gmm_capability.ef5l;
 
                         rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
                         ogs_expect(rv == OGS_OK);
@@ -307,6 +315,7 @@ amf_ss_handle_invoke_component(amf_ue_t *amf_ue, SS_Invoke_t *invoke, amf_ss_tra
                         params.code = SS_GSMMAPLocalErrorcode_systemFailure;
                         params.invoke_id = invoke->invokeID;
                         params.transaction_id = transaction->transaction_id;
+                        params.extended_facility = amf_ue->gmm_capability.ef5l;
 
                         rv = amf_ss_send_to_ue(amf_ue, amf_ss_build_return_error, &params);
                         ogs_expect(rv == OGS_OK);
