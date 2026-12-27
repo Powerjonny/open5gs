@@ -63,6 +63,7 @@ struct SS_Component;
 		vAR |= (0b111 & vALUE); \
 	} \
 }
+#define GET_TRANSACTION_IDENTIFIER_FLAG(vAR) (vAR >> 3)
 
 /*
  * Supplementary Service message header

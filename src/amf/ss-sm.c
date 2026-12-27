@@ -182,6 +182,14 @@ void ss_state_operational(ogs_fsm_t *s, amf_event_t *e)
                     break;
 
                 case SS_MESSAGE_TYPE_PS_REGISTER:
+
+                    /* Check transaction ID direction flag */
+                    if(GET_TRANSACTION_IDENTIFIER_FLAG(message.header.transaction_identifier) != SS_TRANSACTION_IDENTIFIER_FLAG_OWNER)
+                    {
+                        ogs_error("[%s] REGISTER message has an invalid transaction identifier flag.", amf_ue->supi);
+                        break;
+                    }
+
                     /* Check SS version support */
                     if((message.choice.register_ue.presencemask & SS_REGISTER_UE_TO_NETWORK_SS_VERSION_PRESENT) == 0)
                     {
