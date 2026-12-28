@@ -169,6 +169,24 @@ typedef struct lmf_lcs_up_context_s {
 
 } lmf_lcs_up_context_t;
 
+/*
+ * Supported UE positioning methods (TS 38.305)
+ */
+typedef enum {
+    POS_METHOD_WLAN,
+    POS_METHOD_BT,
+    POS_METHOD_NR_ECID,
+    POS_METHOD_FUSION,
+    POS_METHOD_MAX
+} lmf_pos_method_t;
+
+typedef enum {
+    POS_MODE_UE_ASSISTED,
+    POS_MODE_UE_BASED,
+    POS_MODE_NETWORK_BASED,
+    POS_MODE_MAX
+} lmf_pos_mode_t;
+
 typedef struct lmf_location_request_s {
     ogs_lnode_t lnode;
 
@@ -183,6 +201,8 @@ typedef struct lmf_location_request_s {
     OpenAPI_location_qo_s_t *qos;        /* LCS Quality of Service (QoS) */
     OpenAPI_list_t *gad_shapes;          /* Supported GAD shapes */
 
+    lmf_pos_mode_t mode;                 /* Positioning mode (default: UE assisted) */
+
     struct
     {
 		bool lpp;						 /* LPP is supported (TS 37.355) */
@@ -191,7 +211,8 @@ typedef struct lmf_location_request_s {
     } ue_lcs_cap;
 
     bool is_molr;			 			 /* true if location request is a MO-LR */
-    OpenAPI_ue_location_service_ind_e lcs_service_type;	/* LCS Service Indicator (Location estimate or requesting assistance data) */
+    OpenAPI_ue_location_service_ind_e
+                     molr_request_type;	 /* MO-LR type Indicator (Location estimate or requesting assistance data) */
 
     ogs_pkbuf_t *lpp_messages[3];        /* Included LPP messages (up to 3) of the MO-LR */
     uint8_t num_lpp_messages;
@@ -205,7 +226,39 @@ typedef struct lmf_location_request_s {
 		bool terminate;                   					/* flag to indicate the termination of @sm */
 
 		ogs_lpp_session_t session;		  					/* control information of current LPP session */
-		LPP_ProvideCapabilities_r9_IEs_t *capabilities;	  	/* UE's capabilities */
+
+        /* UE's positioning capabilities */
+		struct {
+            struct {
+                /*
+                 * Supported positioning modes for UE based mode
+                 *
+                 * This is used as fallback, if UE assisted mode does not work.
+                 * This is the case, when no positioning methods were found in our internal table.
+                 */
+                uint64_t mask_method;
+                uint64_t mask_data;
+            } ue_based;
+
+            struct {
+                uint64_t mask_method;                       /* supported positioning methods */
+                uint64_t mask_meas;                         /* supported measurements */
+            } ue_assisted;
+        } capabilities;
+
+        struct {
+            uint64_t mask_method;                           /* methods for which measurements are provided */
+            uint64_t mask_meas;                             /* provided measurements */
+
+            //TODO: add LPP IEs here as reference
+        } loc_information;
+
+        struct {
+            uint64_t mask_method;                           /* methods for which assistance data is requested */
+            uint64_t mask_data;                             /* requested assistance data values */
+
+            //TODO: add LPP IEs here as reference
+        } assistance_data;
 
 		bool user_plane;									/* true, if LPP messages are exchanged over user plane */
 	} lpp;

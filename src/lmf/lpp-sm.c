@@ -23,6 +23,7 @@
 #include "lpp-build.h"
 #include "lpp-path.h"
 #include "lpp-handler.h"
+#include "pos-method.h"
 
 /*
  * verifyLPPMessage - check LPP message header
@@ -204,6 +205,7 @@ void lpp_state_idle(ogs_fsm_t *s, lmf_event_t *e)
     lmf_lcs_up_context_t *up_context = NULL;
 
 	ogs_lpp_message_t message, lpp_molr[3];
+    ogs_list_t list;
 
 	ogs_assert(s);
     ogs_assert(e);
@@ -213,25 +215,22 @@ void lpp_state_idle(ogs_fsm_t *s, lmf_event_t *e)
     location_request = lmf_location_request_find_by_id(e->lr_id);
     ogs_assert(location_request);
 
-start:
+    ogs_list_init(&list);
+
     switch (e->h.id) {
 	    case OGS_FSM_ENTRY_SIG:
             break;
 
         case LMF_EVENT_LPP_MOLR:
-            /* If we do not have any LPP messages, we continue with requesting capabilities. */
-            if(!location_request->num_lpp_messages)
-            {
-                ogs_warn("[%s] LMF_EVENT_LPP_MOLR triggered without LPP messages.", location_request->supi);
-                e->h.id = LMF_EVENT_LPP_REQUEST_CAPABILITIES;
-                goto start;
-            }
+            /* This event requires at least one LPP message to be processed. */
+            ogs_assert(location_request->num_lpp_messages);
 
             /* Process each included LPP message */
             for(i = 0; i < location_request->num_lpp_messages; i++)
             {
                 memset(lpp_molr + i, 0, sizeof(ogs_lpp_message_t));
 
+                /* ASN.1 UPER decoding of received LPP message */
                 rv = ogs_lpp_decode(lpp_molr + i, location_request->lpp_messages[i]);
                 if(rv != OGS_OK)
                 {
@@ -243,31 +242,65 @@ start:
                 switch(lpp_molr[i].lpp_MessageBody->choice.c1->present)
                 {
                     case LPP_LPP_MessageBody__c1_PR_provideCapabilities:
-                        rv = lmf_handle_provide_capabilities_message(lpp_molr + i, location_request);
-                        if(rv != OGS_OK)
+                        if(location_request->mode == POS_MODE_UE_BASED)
                         {
-                            ogs_warn("[%s] ProvideCapabilities message of MO-LR could not be handled.", location_request->supi);
+                            ogs_warn("[%s] LPP ProvideCapabilities message skipped (MO-LR, assistance data).", location_request->supi);
+                            break;
                         }
+
+                        lmf_handle_provide_capabilities_message(lpp_molr + i, location_request);
                         break;
 
                     case LPP_LPP_MessageBody__c1_PR_provideLocationInformation:
-                        rv = lmf_handle_provide_location_information_message(lpp_molr + i, location_request);
-                        if(rv != OGS_OK)
+                        if(location_request->mode == POS_MODE_UE_BASED)
                         {
-                            ogs_warn("[%s] ProvideLocationInformation message of MO-LR could not be handled.", location_request->supi);
+                            ogs_warn("[%s] LPP ProvideLocationInformation message skipped (MO-LR, assistance data).", location_request->supi);
+                            break;
                         }
+                        lmf_handle_provide_location_information_message(lpp_molr + i, location_request);
+                        break;
+
+                    case LPP_LPP_MessageBody__c1_PR_requestAssistanceData:
+                        if(location_request->mode != POS_MODE_UE_BASED)
+                        {
+                            ogs_warn("[%s] LPP RequestAssistanceData message found (MO-LR, location estimate).", location_request->supi);
+                        }
+                        //TODO
                         break;
 
                     default:
                         ogs_warn("[%s] LPP message type (%d) is not handled.", location_request->supi, lpp_molr[i].lpp_MessageBody->choice.c1->present);
-                        continue;
                 }
 
                 /* Free decoded LPP message */
                 ogs_lpp_free(lpp_molr + i);
             }
 
-            /* TODO: Try to determine a suitable positioning algorithm */
+            /* TODO: Try to determine a suitable positioning method */
+            if(location_request->mode == POS_MODE_UE_BASED)
+            {
+                /* If no assistance data were received, we can not satisfy the MO-LR. */
+                if(!location_request->lpp.assistance_data.mask_method ||
+                   !location_request->lpp.assistance_data.mask_data)
+                {
+                    location_request->lpp.terminate = true;
+                    return;
+                }
+
+                lmf_find_positioning_methods_by_mode(location_request, false, &list);
+
+                /* If there is no suitable method, we can not satisfy the MO-LR. */
+                if(!ogs_list_count(&list))
+                {
+                    location_request->lpp.terminate = true;
+                    return;
+                }
+            }
+
+            else
+            {
+
+            }
 
             break;
 
@@ -349,14 +382,7 @@ start:
 			switch(message.lpp_MessageBody->choice.c1->present)
             {
 				case LPP_LPP_MessageBody__c1_PR_provideCapabilities:
-					rv = lmf_handle_provide_capabilities_message(&message, location_request);
-
-					/* In error case: We are sending an error message back. */
-					if(rv != OGS_OK)
-					{
-						e->message = lpp_build_error_message(&location_request->lpp.session, LPP_CommonIEsError__errorCause_lppMessageBodyError, is_cp);
-						ogs_assert(e->message);
-					}
+					lmf_handle_provide_capabilities_message(&message, location_request);
 					break;
 
 				case LPP_LPP_MessageBody__c1_PR_requestAssistanceData:
@@ -556,14 +582,7 @@ void lpp_state_waiting(ogs_fsm_t *s, lmf_event_t *e)
             switch(message.lpp_MessageBody->choice.c1->present)
             {
                 case LPP_LPP_MessageBody__c1_PR_provideCapabilities:
-					rv = lmf_handle_provide_capabilities_message(&message, location_request);
-
-                    /* In error case: We are sending an error message back. */
-                    if(rv != OGS_OK)
-                    {
-                        e->message = lpp_build_error_message(&location_request->lpp.session, LPP_CommonIEsError__errorCause_lppMessageBodyError, is_cp);
-                        ogs_assert(e->message);
-                    }
+					lmf_handle_provide_capabilities_message(&message, location_request);
                     break;
 
                 case LPP_LPP_MessageBody__c1_PR_requestAssistanceData:

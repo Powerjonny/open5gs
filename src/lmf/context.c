@@ -345,6 +345,9 @@ lmf_location_request_t *lmf_location_request_add(void)
     /* Initialize stream_id to invalid */
     location_request->stream_id = OGS_INVALID_POOL_ID;
 
+    /* Set default positioning mode to UE assisted */
+    location_request->mode = POS_MODE_UE_ASSISTED;
+
 	/* Adding all timers */
     location_request->lpp_cp.timer = ogs_timer_add(
             ogs_app()->timer_mgr, lmf_timer_lpp_expire,
@@ -406,12 +409,6 @@ void lmf_location_request_remove(lmf_location_request_t *location_request)
     {
         ogs_free(location_request->amf_id);
     }
-
-	if(location_request->lpp.capabilities)
-	{
-		ogs_asn_free((void*) &asn_DEF_LPP_ProvideCapabilities_r9_IEs, (void*)location_request->lpp.capabilities);
-        ogs_free(location_request->lpp.capabilities);
-	}
 
     if(location_request->qos)
     {

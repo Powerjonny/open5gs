@@ -23,34 +23,65 @@
 #include "context.h"
 
 /*
- * Supported UE positioning methods (TS 38.305)
+ * Measurement values that can be provided by UE/RAN
+ *
+ * These values are used in a bitmask to select a
+ * suitable positioning method from our internal table.
  */
 typedef enum {
-    POS_METHOD_WLAN,
-    POS_METHOD_BT,
-    POS_METHOD_SENSOR,
-    POS_METHOD_NR_ECID,
-    POS_METHOD_FUSION,
-    POS_METHOD_MAX
-} lmf_pos_method_t;
+    /*
+     * Measurement values from UE via LPP (TS 37.355):
+     * They are important for UE assisted mode.
+     */
+    LMF_MEAS_TYPE_WLAN_BSSID = 0,
+    LMF_MEAS_TYPE_WLAN_RSSI,
+    LMF_MEAS_TYPE_WLAN_RTT,
 
-typedef enum {
-    POS_MODE_UE_ASSISTED,
-    POS_MODE_UE_BASED,
-    POS_MODE_NETWORK_BASED,
-    POS_MODE_FUSION,
-    POS_MODE_MAX
-} lmf_pos_mode_t;
+    LMF_MEAS_TYPE_BT_ADDR,
+    LMF_MEAS_TYPE_BT_RSSI,
+    LMF_MEAS_TYPE_BT_AOD,
+
+    LMF_MEAS_TYPE_NR_ECID_SS_RSRP,
+    LMF_MEAS_TYPE_NR_ECID_SS_RSRQ,
+    LMF_MEAS_TYPE_NR_ECID_CSI_RSRP,
+    LMF_MEAS_TYPE_NR_ECID_CSI_RSRQ,
+
+    /* -- Adding more here -- */
+
+    /*
+     * Measurement values RAN via NRPPa (TS 38.455):
+     * They are important for network based mode.
+     */
+
+    /* -- Adding more here -- */
+
+    LMF_MEAS_TYPE_MAX
+} lmf_meas_type_t;
 
 typedef struct lmf_pos_method_entry_s
 {
-    const char *name;
-    // needed capabilities and locinfo, and number of locinfo (e.g. for time series algorithms)
-    OpenAPI_supported_gad_shapes_e result_shape;
-    OpenAPI_location_qo_s_t qos;
-    //TODO: values for QoS could also be interesting to make the decision easier for a certain method.
-    OpenAPI_geographic_area_t* (*estimate)(lmf_location_request_t*);
-    //TODO: second function pointer for processing assistance data requests
+    ogs_lnode_t lnode;
+
+    const char *name;           /* user-defined name of this positioning method */
+    lmf_pos_method_t method;    /* positioning method (value is unknown when this entry is taken from table) */
+
+    union {
+        /* UE based mode */
+        struct {
+            uint64_t requested;                         /* bitmask to indicate the requested assistance data type(s) */
+            void (*provide)(lmf_location_request_t*);   /* callback to provide the requested assistance data */
+        } ue_based;
+
+        /* UE assisted / network based mode */
+        struct {
+            uint64_t needed;                                /* bitmask to indicate the required measurement types */
+            uint32_t num;                                   /* max. number of needed measurements of used measurement type(s) */
+            OpenAPI_supported_gad_shapes_e result_shape;    /* GAD shape of estimated location */
+            OpenAPI_location_qo_s_t qos;                    /* QoS that are complied with */
+
+            OpenAPI_geographic_area_t* (*estimate)(lmf_location_request_t*);    /* positioning algorithm callback */
+        } other;
+    };
 } lmf_pos_method_entry_t;
 
 #define POS_METHOD_DESC_ENTRY_MAX 8
@@ -64,6 +95,7 @@ typedef struct lmf_pos_method_desc_s
 lmf_pos_method_desc_t* lmf_get_positioning_methods_by_id(lmf_pos_method_t, lmf_pos_mode_t);
 const char* lmf_get_positioning_method_name(lmf_pos_method_t);
 const char* lmf_get_positioning_mode_name(lmf_pos_mode_t);
+void lmf_find_positioning_methods_by_mode(lmf_location_request_t*, bool, ogs_list_t*);
 
 /* -- HERE: ADDING PROTOTYPES OF POSITIONING METHODS DEFINED IN /methods -- */
 OpenAPI_geographic_area_t* fp_nr_ecid(lmf_location_request_t*);

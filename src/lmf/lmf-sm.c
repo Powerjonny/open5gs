@@ -590,6 +590,8 @@ void lmf_state_operational(ogs_fsm_t *s, lmf_event_t *e)
 			/* Forward event to LPP's state machine */
 			ogs_fsm_dispatch(&location_request->lpp.sm, e);
 
+            //TODO: Change this behavior here depending on LR mode (maybe special handling for MO-LR)
+
             /* Send DetermineLocation response to AMF, if we got a location estimate */
             if(location_request->location)
             {

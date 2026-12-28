@@ -96,11 +96,18 @@ int lmf_nlmf_handle_determine_location(
 		location_request->nr_cgi.cell_id = ogs_uint64_from_string_hexadecimal(input_data->ncgi->nr_cell_id);
     }
 
-    /* Extract LCS Indicator - if present */
+    /* Extract MO-LR request type indicator - if present */
     if(input_data->ue_location_service_ind != OpenAPI_ue_location_service_ind_NULL)
     {
 		location_request->is_molr = true;
-		location_request->lcs_service_type = input_data->ue_location_service_ind;
+		location_request->molr_request_type = input_data->ue_location_service_ind;
+
+        /* If assistance data is requested, we set the positioning mode to UE based. */
+        if(location_request->molr_request_type == OpenAPI_ue_location_service_ind_LOCATION_ASSISTANCE_DATA)
+        {
+            location_request->mode = POS_MODE_UE_BASED;
+            location_request->ue_lcs_cap.lpp = true; // LPP support is mandatory
+        }
     }
 
     /* Get supported GAD shapes and/or LCS QoS - if present */
@@ -152,6 +159,17 @@ int lmf_nlmf_handle_determine_location(
     if(input_data->lpp_message)
     {
         /*
+         * LPP data can only be included by a MO-LR.
+         * Therefore, the UE LCS service type indicator field must be present.
+         */
+        if(input_data->ue_location_service_ind == OpenAPI_ue_location_service_ind_NULL)
+        {
+            err_msg = (char*) "MO-LR request type is missing.";
+            status = OGS_SBI_HTTP_STATUS_BAD_REQUEST;
+            goto err;
+        }
+
+        /*
          * TS 29.572, 6.1.6.2.2, NOTE 5:
          *
          * If 3 LPP messages are received, then first LPP message shall be encoded in lppMessage IE
@@ -192,12 +210,25 @@ int lmf_nlmf_handle_determine_location(
         location_request->is_molr = true;
     }
 
+    /* Debug output for created location request context */
+    ogs_info("[%s] Location request: LCS ID=%d, LCS QoS=%s, LPP=%s (%d messages), LCS-UPP=%s",
+            location_request->supi, location_request->correlation_id, location_request->qos ? "yes" : "no",
+            location_request->ue_lcs_cap.lpp ? "yes" : "no", location_request->num_lpp_messages,
+            location_request->ue_lcs_cap.lcsupp ? "yes" : "no");
+
+    //TODO: When LCS QoS are included, we should first look up which positioning methods are available. Then we choose the positioning mode.
+    //TODO: There is one exception: MO-LR that request assistance data. In this case, we can directly choose the target method - if present.
+
     /*
-     * Ensure LPP is supported, because we currently do
-     * not support network-based positioning.
+     * If no LPP support, we switch to network based mode.
      */
     if(!location_request->ue_lcs_cap.lpp)
     {
+        location_request->mode = POS_MODE_NETWORK_BASED;
+
+        //FIXME: Network based positioning is currently not supported.
+        //TODO: If we will support network based positioning, we trigger the NRPPa state machine here instead. :-)
+
         /*
          * TS 29.572, 6.1.4.2.2:
          *
@@ -205,65 +236,71 @@ int lmf_nlmf_handle_determine_location(
          * following application error:
          *      - POSITIONING_FAILED .
          */
-        err_msg = (char*) "LPP support is mandatory.";
+        err_msg = (char*) "LPP support is currently mandatory.";
         cause_msg = (char*) "POSITIONING_FAILED";
         status = OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR;
         goto err;
     }
 
-    /* Debug output for created location request context */
-    ogs_info("[%s] Location request: LCS ID=%d, LCS QoS=%s, LPP=%s (%d messages), LCS-UPP=%s",
-            location_request->supi, location_request->correlation_id, location_request->qos ? "yes" : "no",
-            location_request->ue_lcs_cap.lpp ? "yes" : "no", location_request->num_lpp_messages,
-            location_request->ue_lcs_cap.lcsupp ? "yes" : "no");
-
-    /*
-     * If LCS-UP is supported and a LCS-UP server
-     * is running, we create a LCS-UP context.
-     */
-    lcsup_server = lmf_get_lcs_up_server_instance();
-	if(location_request->ue_lcs_cap.lcsupp && lcsup_server->initialized)
-	{
-		/* Create a LCS-UP context if it does not exist */
-        if((up_context = lmf_find_lcs_up_context_by_supi(location_request->supi)) == NULL)
-        {
-            /* The connection establishment procedure is triggered later - if needed. */
-        	up_context = lmf_create_lcs_up_context(location_request->supi, location_request->ue_lcs_cap.lpp, location_request->ue_lcs_cap.mlcs_up);
-            ogs_assert(up_context);
-
-            ogs_info("[%s] Created a new LCS-UP context with ID=%d", location_request->supi, up_context->id);
-        }
-
-        /* Otherwise, we update the LCS-UP context */
-        else
-        {
-            up_context->ue_cap.lpp = location_request->ue_lcs_cap.lpp;
-        }
-	}
-
-    /*
-     * If LPP messages were already received, we continue with processing them.
-     * Otherwise, we request the UE's positioning capabilities.
-     */
-    if(location_request->num_lpp_messages)
-    {
-        e = lmf_event_new(LMF_EVENT_LPP_MOLR);
-    }
-
     else
     {
-        e = lmf_event_new(LMF_EVENT_LPP_REQUEST_CAPABILITIES);
-    }
+        /*
+         * If LCS-UP is supported and a LCS-UP server
+         * is running, we create a LCS-UP context.
+         */
+        lcsup_server = lmf_get_lcs_up_server_instance();
+	    if(location_request->ue_lcs_cap.lcsupp && lcsup_server->initialized)
+	    {
+		    /* Create a LCS-UP context if it does not exist */
+            if((up_context = lmf_find_lcs_up_context_by_supi(location_request->supi)) == NULL)
+            {
+                /* The connection establishment procedure is triggered later - if needed. */
+        	    up_context = lmf_create_lcs_up_context(location_request->supi, location_request->ue_lcs_cap.lpp, location_request->ue_lcs_cap.mlcs_up);
+                ogs_assert(up_context);
 
-    ogs_assert(e);
-    e->lr_id = location_request->id;
-    rv = ogs_queue_push(ogs_app()->queue, e);
-    if (rv != OGS_OK) {
-        ogs_event_free(e);
+                ogs_info("[%s] Created a new LCS-UP context with ID=%d", location_request->supi, up_context->id);
+            }
 
-        err_msg = (char*) "Internal server error";
-        status = OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR;
-        goto err;
+            /* Otherwise, we update the LCS-UP context */
+            else
+            {
+                up_context->ue_cap.lpp = location_request->ue_lcs_cap.lpp;
+            }
+	    }
+
+        /*
+         * If LPP messages were already received, we continue with processing them.
+         * Otherwise, we request the UE's positioning capabilities.
+         */
+        if(location_request->num_lpp_messages)
+        {
+            e = lmf_event_new(LMF_EVENT_LPP_MOLR);
+        }
+
+        else
+        {
+            /* If assistance data is requested via MO-LR, we have to stop here! */
+            if(location_request->molr_request_type == OpenAPI_ue_location_service_ind_LOCATION_ASSISTANCE_DATA)
+            {
+                err_msg = (char*) "LPP Assistance Data PDU is missing.";
+                status = OGS_SBI_HTTP_STATUS_BAD_REQUEST;
+                goto err;
+            }
+
+            e = lmf_event_new(LMF_EVENT_LPP_REQUEST_CAPABILITIES);
+        }
+
+        ogs_assert(e);
+        e->lr_id = location_request->id;
+        rv = ogs_queue_push(ogs_app()->queue, e);
+        if (rv != OGS_OK) {
+            ogs_event_free(e);
+
+            err_msg = (char*) "Internal server error";
+            status = OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR;
+            goto err;
+        }
+
     }
 
     /* SBI response is sent later */
