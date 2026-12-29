@@ -42,12 +42,14 @@ void lmf_state_final(ogs_fsm_t *s, lmf_event_t *e)
 void lmf_state_operational(ogs_fsm_t *s, lmf_event_t *e)
 {
     int rv;
+    ogs_sbi_object_t *sbi_object = NULL;
+    ogs_pool_id_t sbi_object_id = OGS_INVALID_POOL_ID;
     ogs_sbi_stream_t *stream = NULL;
     ogs_pool_id_t stream_id = OGS_INVALID_POOL_ID;
     ogs_sbi_request_t *request = NULL;
     ogs_sbi_nf_instance_t *nf_instance = NULL;
     ogs_sbi_subscription_data_t *subscription_data = NULL;
-    ogs_sbi_xact_t *sbi_xact = NULL, **ref_xact = NULL;
+    ogs_sbi_xact_t *sbi_xact = NULL;
     ogs_pool_id_t sbi_xact_id = OGS_INVALID_POOL_ID;
     lmf_location_request_t *location_request = NULL;
 	lmf_lcs_up_context_t *lcs_up_context = NULL;
@@ -280,29 +282,44 @@ void lmf_state_operational(ogs_fsm_t *s, lmf_event_t *e)
                break;
             }
 
+            sbi_object = sbi_xact->sbi_object;
+            ogs_assert(sbi_object);
+
+            sbi_object_id = sbi_xact->sbi_object_id;
+            ogs_assert(sbi_object_id >= OGS_MIN_POOL_ID &&
+                    sbi_object_id <= OGS_MAX_POOL_ID);
+
             /* Check, if this transaction ID belongs to a LR or a LCS-UP context */
-            if ((location_request = lmf_location_request_try_find_by_id(sbi_xact->sbi_object_id)) != NULL &&
-                            location_request->xact && location_request->xact->id == sbi_xact_id)
-            {
-                sbi_params.type = LMF_SBI_PARAMS_TYPE_LOCATION_REQUEST;
-                sbi_params.location_request = location_request;
-                supi = location_request->supi;
-                ref_xact = &location_request->xact;
-            }
+            switch(sbi_object->type) {
+                case OGS_SBI_OBJ_LR_TYPE:
+                    location_request = lmf_location_request_find_by_id(sbi_object_id);
+                    if(!location_request)
+                    {
+                        ogs_error("Location request of SBI transaction has already been removed.");
+                        break;
+                    }
 
-            else if((lcs_up_context = lmf_find_lcs_up_context_by_id(sbi_xact->sbi_object_id)) != NULL &&
-                               lcs_up_context->xact && lcs_up_context->xact->id == sbi_xact_id)
-            {
-                sbi_params.type = LMF_SBI_PARAMS_TYPE_LCS_UP_CONTEXT;
-                sbi_params.lcs_up_context = lcs_up_context;
-                supi = lcs_up_context->supi;
-                ref_xact = &lcs_up_context->xact;
-            }
+                    sbi_params.type = LMF_SBI_PARAMS_TYPE_LOCATION_REQUEST;
+                    sbi_params.location_request = location_request;
+                    supi = location_request->supi;
+                    break;
 
-            else {
-                ogs_error("No target data stucture found for HTTP response with ID %d.", sbi_xact_id);
-                ogs_sbi_xact_remove(sbi_xact);
-                break;
+                case OGS_SBI_OBJ_LCS_UP_TYPE:
+                    lcs_up_context = lmf_find_lcs_up_context_by_id(sbi_object_id);
+                    if(!lcs_up_context)
+                    {
+                        ogs_error("LCS-UP context of SBI transaction has already been removed.");
+                        break;
+                    }
+
+                    sbi_params.type = LMF_SBI_PARAMS_TYPE_LCS_UP_CONTEXT;
+                    sbi_params.lcs_up_context = lcs_up_context;
+                    supi = lcs_up_context->supi;
+                    break;
+
+                default:
+                    ogs_fatal("Not implemented [%s:%d]", ogs_sbi_service_type_to_name(sbi_xact->service_type), sbi_object->type);
+                    ogs_assert_if_reached();
             }
 
             SWITCH(message.h.resource.component[0])
@@ -320,7 +337,7 @@ void lmf_state_operational(ogs_fsm_t *s, lmf_event_t *e)
                             }
                             else
                             {
-                                ogs_warn("[%s] N1N2MessageTransfer failed (status=%d)", supi, e->h.sbi.response->status);
+                                ogs_error("[%s] N1N2MessageTransfer failed (status=%d)", supi, e->h.sbi.response->status);
                             }
                             break;
 
@@ -340,21 +357,6 @@ void lmf_state_operational(ogs_fsm_t *s, lmf_event_t *e)
 
             /* Remove SBI transaction */
             ogs_sbi_xact_remove(sbi_xact);
-            *ref_xact = 0;
-
-            /* Remove LR context if indicated */
-            if(location_request && location_request->lpp.terminate)
-            {
-                ogs_info("[%s] Remove location request with ID=%d.", location_request->supi, location_request->id);
-                lmf_location_request_remove(location_request);
-            }
-
-            /* Remove LCS-UP context if indicated */
-            if(lcs_up_context && lcs_up_context->terminate)
-            {
-                ogs_info("[%s] Remove LCS-UP context with ID=%d.", lcs_up_context->supi, lcs_up_context->id);
-                lmf_remove_lcs_up_context(lcs_up_context);
-            }
             break;
 
         /* NRF management service */
@@ -500,34 +502,42 @@ void lmf_state_operational(ogs_fsm_t *s, lmf_event_t *e)
                 break;
             }
 
+            sbi_object = sbi_xact->sbi_object;
+            ogs_assert(sbi_object);
+
+            sbi_object_id = sbi_xact->sbi_object_id;
+            ogs_assert(sbi_object_id >= OGS_MIN_POOL_ID &&
+                    sbi_object_id <= OGS_MAX_POOL_ID);
+
             /* Check, if this transaction ID belongs to a LR or a LCS-UP context */
-            if ((location_request = lmf_location_request_try_find_by_id(sbi_xact->sbi_object_id)) != NULL &&
-                            location_request->xact && location_request->xact->id == sbi_xact_id)
-            {
-                ogs_error("[%s] SBI transaction for LR with ID=%d timed out.", location_request->supi, location_request->id);
-                location_request->xact = NULL;
-                if(location_request->lpp.terminate)
-                {
-                    ogs_info("[%s] Remove location request with ID=%d.", location_request->supi, location_request->id);
-                    lmf_location_request_remove(location_request);
-                }
-            }
+            switch(sbi_object->type) {
+                case OGS_SBI_OBJ_LR_TYPE:
+                    location_request = lmf_location_request_find_by_id(sbi_object_id);
+                    if(!location_request)
+                    {
+                        ogs_error("Location request of SBI transaction has already been removed.");
+                        break;
+                    }
 
-            else if((lcs_up_context = lmf_find_lcs_up_context_by_id(sbi_xact->sbi_object_id)) != NULL &&
-                               lcs_up_context->xact && lcs_up_context->xact->id == sbi_xact_id)
-            {
-                ogs_error("[%s] SBI transaction for LCS-UP context with ID=%d timed out.", lcs_up_context->supi, lcs_up_context->id);
-                lcs_up_context->xact = NULL;
+                    ogs_info("[%s] SBI transaction timed out. Remove location request (LCS ID=%d).", location_request->supi, location_request->correlation_id);
+                    lmf_remove_location_request(location_request);
+                    break;
 
-                if(lcs_up_context->terminate)
-                {
-                    ogs_info("[%s] Remove LCS-UP context with ID=%d.", lcs_up_context->supi, lcs_up_context->id);
+                case OGS_SBI_OBJ_LCS_UP_TYPE:
+                    lcs_up_context = lmf_find_lcs_up_context_by_id(sbi_object_id);
+                    if(!lcs_up_context)
+                    {
+                        ogs_error("LCS-UP context of SBI transaction has already been removed.");
+                        break;
+                    }
+
+                    ogs_info("[%s] SBI transaction timed out. Remove LCS-UP context (ID=%d).", lcs_up_context->supi, lcs_up_context->id);
                     lmf_remove_lcs_up_context(lcs_up_context);
-                }
-            }
+                    break;
 
-            else {
-                ogs_error("SBI transaction with ID=%d timed out.", sbi_xact_id);
+                default:
+                    ogs_fatal("Not implemented [%s:%d]", ogs_sbi_service_type_to_name(sbi_xact->service_type), sbi_object->type);
+                    ogs_assert_if_reached();
             }
 
             /* Remove SBI transaction */
@@ -590,19 +600,38 @@ void lmf_state_operational(ogs_fsm_t *s, lmf_event_t *e)
 			/* Forward event to LPP's state machine */
 			ogs_fsm_dispatch(&location_request->lpp.sm, e);
 
-            //TODO: Change this behavior here depending on LR mode (maybe special handling for MO-LR)
-
-            /* Send DetermineLocation response to AMF, if we got a location estimate */
-            if(location_request->location)
-            {
-                //TODO: Send response to AMF and remove this LR
-            }
-
-		    /* Check, if state machine shall terminate */
-		    else if(location_request->lpp.terminate)
+		    /* If the state machine terminates ... */
+		    if(location_request->lpp.terminate)
 		    {
-		    	ogs_warn("[%s] LPP state machine terminated. Cancel location request (LCS ID=%d).", location_request->supi, location_request->correlation_id);
-                lmf_location_request_cancel(location_request, "Determine location failed", OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR, "POSITIONING_FAILED");
+                /* ... continue depending on positioning mode */
+                switch(location_request->mode)
+                {
+                    case POS_MODE_UE_BASED:
+                        if(location_request->assistance_data)
+                        {
+                            //TODO: Send response message to AMF
+                        }
+                        else
+                        {
+                            //TODO: Send error message to AMF
+                        }
+                        break;
+
+                    case POS_MODE_UE_ASSISTED:
+                        if(location_request->location)
+                        {
+                            //TODO: Send location estimate to AMF
+                        }
+                        else
+                        {
+                            //TODO: Send error message to AMF
+                        }
+                        break;
+
+                    default:
+        		    	ogs_warn("[%s] LPP state machine terminated. Cancel location request (LCS ID=%d).", location_request->supi, location_request->correlation_id);
+                        lmf_cancel_location_request(location_request, "Determine location failed", OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR, "POSITIONING_FAILED");
+                }
             }
 		}
 		break;

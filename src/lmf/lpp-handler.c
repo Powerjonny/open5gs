@@ -21,7 +21,7 @@
 #include "pos-method.h"
 
 void
-lmf_handle_provide_capabilities_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request)
+lmf_lpp_handle_provide_capabilities_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request)
 {
     uint64_t mask_method = 0, mask_meas = 0;
     LPP_ProvideCapabilities_r9_IEs_t *capabilities = NULL;
@@ -196,7 +196,7 @@ lmf_handle_provide_capabilities_message(ogs_lpp_message_t *message, lmf_location
 }
 
 void
-lmf_handle_provide_location_information_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request)
+lmf_lpp_handle_provide_location_information_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request)
 {
     ogs_assert(message);
     ogs_assert(location_request);

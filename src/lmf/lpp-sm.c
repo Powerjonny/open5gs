@@ -203,9 +203,9 @@ void lpp_state_idle(ogs_fsm_t *s, lmf_event_t *e)
 	bool is_cp = false, is_ack = false; //@is_ack: true, if the LPP response message is just an acknowledgement...
 	lmf_location_request_t *location_request = NULL;
     lmf_lcs_up_context_t *up_context = NULL;
+    lmf_pos_method_entry_t *method = NULL;
 
 	ogs_lpp_message_t message, lpp_molr[3];
-    ogs_list_t list;
 
 	ogs_assert(s);
     ogs_assert(e);
@@ -214,8 +214,6 @@ void lpp_state_idle(ogs_fsm_t *s, lmf_event_t *e)
 
     location_request = lmf_location_request_find_by_id(e->lr_id);
     ogs_assert(location_request);
-
-    ogs_list_init(&list);
 
     switch (e->h.id) {
 	    case OGS_FSM_ENTRY_SIG:
@@ -232,6 +230,9 @@ void lpp_state_idle(ogs_fsm_t *s, lmf_event_t *e)
 
                 /* ASN.1 UPER decoding of received LPP message */
                 rv = ogs_lpp_decode(lpp_molr + i, location_request->lpp_messages[i]);
+                ogs_pkbuf_free(location_request->lpp_messages[i]);
+                location_request->lpp_messages[i] = 0;
+
                 if(rv != OGS_OK)
                 {
                     ogs_warn("[%s] LPP message %d of MO-LR (%d B) could not be decoded.", location_request->supi, i+1, location_request->lpp_messages[i]->len);
@@ -248,7 +249,7 @@ void lpp_state_idle(ogs_fsm_t *s, lmf_event_t *e)
                             break;
                         }
 
-                        lmf_handle_provide_capabilities_message(lpp_molr + i, location_request);
+                        lmf_lpp_handle_provide_capabilities_message(lpp_molr + i, location_request);
                         break;
 
                     case LPP_LPP_MessageBody__c1_PR_provideLocationInformation:
@@ -257,7 +258,7 @@ void lpp_state_idle(ogs_fsm_t *s, lmf_event_t *e)
                             ogs_warn("[%s] LPP ProvideLocationInformation message skipped (MO-LR, assistance data).", location_request->supi);
                             break;
                         }
-                        lmf_handle_provide_location_information_message(lpp_molr + i, location_request);
+                        lmf_lpp_handle_provide_location_information_message(lpp_molr + i, location_request);
                         break;
 
                     case LPP_LPP_MessageBody__c1_PR_requestAssistanceData:
@@ -276,7 +277,7 @@ void lpp_state_idle(ogs_fsm_t *s, lmf_event_t *e)
                 ogs_lpp_free(lpp_molr + i);
             }
 
-            /* TODO: Try to determine a suitable positioning method */
+            /* Try to determine a suitable positioning method */
             if(location_request->mode == POS_MODE_UE_BASED)
             {
                 /* If no assistance data were received, we can not satisfy the MO-LR. */
@@ -287,25 +288,110 @@ void lpp_state_idle(ogs_fsm_t *s, lmf_event_t *e)
                     return;
                 }
 
-                lmf_find_positioning_methods_by_mode(location_request, false, &list);
+                method = lmf_find_positioning_method_by_mode(location_request, false);
 
                 /* If there is no suitable method, we can not satisfy the MO-LR. */
-                if(!ogs_list_count(&list))
+                if(!method)
                 {
                     location_request->lpp.terminate = true;
                     return;
                 }
+
+                /* Execute the selected positioning method */
+                ogs_info("[%s] Execute positioning method (MO-LR, LCS ID=%d, mode=%s, method=%s)",
+                        location_request->supi, location_request->correlation_id, lmf_get_positioning_mode_name(location_request->mode),
+                        lmf_get_positioning_method_name(method->method));
+                location_request->assistance_data = method->ue_based.provide(location_request);
             }
 
             else
             {
+                /* Capabilties and location information have been received */
+                if(location_request->lpp.capabilities.ue_assisted.mask_method &&
+                   location_request->lpp.capabilities.ue_assisted.mask_meas &&
+                   location_request->lpp.loc_information.mask_method &&
+                   location_request->lpp.loc_information.mask_meas)
+                {
+                    /* Find suitable positioning methods in internal table using location information first */
+                    method = lmf_find_positioning_method_by_mode(location_request, false);
 
+                    /* If there is no suitable method, try to find a method by the provided capabilities. */
+                    if(!method)
+                    {
+                        method = lmf_find_positioning_method_by_mode(location_request, true);
+
+                        /* If there is no match, we can not satisfy the MO-LR */
+                        if(!method)
+                        {
+                            ogs_warn("[%s] Can not satisfy the MO-LR. Cancel location request (LCS ID=%d).",
+                                                        location_request->supi, location_request->correlation_id);
+                            location_request->lpp.terminate = true;
+                            return;
+                        }
+                    }
+
+                    goto req_cap;
+                }
+
+                /* Location information only */
+                else if(location_request->lpp.loc_information.mask_method &&
+                        location_request->lpp.loc_information.mask_meas)
+                {
+                    /* Find a suitable positioning method in internal table */
+                    method = lmf_find_positioning_method_by_mode(location_request, false);
+
+                    /* If there is no suitable method, we request capabilities. */
+                    if(!method)
+                    {
+                        goto req_cap;
+                    }
+                }
+
+                /* Capabilities only */
+                else if(location_request->lpp.capabilities.ue_assisted.mask_method &&
+                        location_request->lpp.capabilities.ue_assisted.mask_meas)
+                {
+                    /* Find suitable positioning methods in internal table */
+                    method = lmf_find_positioning_method_by_mode(location_request, true);
+
+                    /* If there is no suitable method, we can not satisfy the MO-LR. */
+                    if(!method)
+                    {
+                        ogs_warn("[%s] Can not satisfy the MO-LR. Cancel location request (LCS ID=%d).",
+                                                        location_request->supi, location_request->correlation_id);
+                    }
+
+                    //TODO: build request location information based on selected positioning method @needed field
+                    //TODO: then, we transit to waiting state.
+                    else
+                    {
+                        
+                    }
+                }
+
+                /* Otherwise: We can not determine the UE's location */
+                else
+                {
+                    ogs_warn("[%s] Can not satisfy the MO-LR. Cancel location request (LCS ID=%d).",
+                                                        location_request->supi, location_request->correlation_id);
+                    location_request->lpp.terminate = true;
+                    return;
+                }
+
+                /* Execute the selected positioning method */
+                ogs_info("[%s] Execute positioning method (MO-LR, LCS ID=%d, mode=%s, method=%s)",
+                        location_request->supi, location_request->correlation_id, lmf_get_positioning_mode_name(location_request->mode),
+                        lmf_get_positioning_method_name(method->method));
+                location_request->location = method->other.estimate(location_request);
             }
+
+            /* If we are here, we can terminate this state machine */
+            location_request->lpp.terminate = true;
 
             break;
 
 		case LMF_EVENT_LPP_REQUEST_CAPABILITIES:
-
+req_cap:
 			/* Resetting timer for LPP over CP */
 	        CLEAR_LMF_LR_TIMER(location_request->lpp_cp);
 
@@ -382,7 +468,7 @@ void lpp_state_idle(ogs_fsm_t *s, lmf_event_t *e)
 			switch(message.lpp_MessageBody->choice.c1->present)
             {
 				case LPP_LPP_MessageBody__c1_PR_provideCapabilities:
-					lmf_handle_provide_capabilities_message(&message, location_request);
+					lmf_lpp_handle_provide_capabilities_message(&message, location_request);
 					break;
 
 				case LPP_LPP_MessageBody__c1_PR_requestAssistanceData:
@@ -582,7 +668,7 @@ void lpp_state_waiting(ogs_fsm_t *s, lmf_event_t *e)
             switch(message.lpp_MessageBody->choice.c1->present)
             {
                 case LPP_LPP_MessageBody__c1_PR_provideCapabilities:
-					lmf_handle_provide_capabilities_message(&message, location_request);
+					lmf_lpp_handle_provide_capabilities_message(&message, location_request);
                     break;
 
                 case LPP_LPP_MessageBody__c1_PR_requestAssistanceData:

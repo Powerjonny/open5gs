@@ -32,6 +32,10 @@ extern "C" {
 
 typedef struct LPP_LPP_Message ogs_lpp_message_t;
 
+typedef LPP_ProvideAssistanceData_r9_IEs_t ogs_lpp_assistance_data_t;
+typedef LPP_RequestAssistanceData_r9_IEs_t ogs_lpp_req_assistance_data_t;
+typedef LPP_ProvideLocationInformation_r9_IEs_t ogs_lpp_location_info_t;
+
 typedef struct ogs_lpp_session_s {
     LPP_SequenceNumber_t sqn_tx;			 /* last sequence number used for transmission of a LPP message towards the UE */
 	LPP_SequenceNumber_t sqn_rx;   			 /* last sequence number that was used by the UE to transmit a LPP message */

@@ -194,6 +194,8 @@ typedef enum {
 
     OGS_SBI_OBJ_UE_TYPE,
     OGS_SBI_OBJ_SESS_TYPE,
+    OGS_SBI_OBJ_LR_TYPE,
+    OGS_SBI_OBJ_LCS_UP_TYPE,
 
     OGS_SBI_OBJ_TOP,
 } ogs_sbi_obj_type_e;

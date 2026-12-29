@@ -43,7 +43,6 @@ lmf_namf_handle_n1n2_message_transfer_response(ogs_sbi_message_t *message, void 
             break;
 
         default:
-            ogs_error("Invalid parameter type has been passed to N1N2MessageTransfer response handler (%.2x).", params->type);
             return;
     }
 

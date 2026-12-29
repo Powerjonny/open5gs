@@ -65,7 +65,7 @@ int lmf_nlmf_handle_determine_location(
     }
 
     /* Create location request context */
-    location_request = lmf_location_request_add();
+    location_request = lmf_create_location_request();
     if (!location_request) {
         err_msg = (char*) "Internal server error";
         status = OGS_SBI_HTTP_STATUS_INTERNAL_SERVER_ERROR;
@@ -310,7 +310,7 @@ err:
     /* Remove location request context if previously created */
     if(location_request)
     {
-        lmf_location_request_remove(location_request);
+        lmf_remove_location_request(location_request);
     }
 
     /* Reject DetermineLocation request by sending an error NF */

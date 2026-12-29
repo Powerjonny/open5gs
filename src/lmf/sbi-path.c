@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2025 by Juraj Elias <juraj.elias@gmail.com>
+ * Copyright (C) 2026 by Nico Kalis <nico.kalis@uni-rostock.de>
  *
  * This file is part of Open5GS.
  *
@@ -77,13 +77,13 @@ void lmf_sbi_close(void)
 int lmf_amf_sbi_discover_and_send(
         ogs_sbi_service_type_e service_type,
         ogs_sbi_discovery_option_t *discovery_option,
-        ogs_sbi_request_t *(*build)(lmf_sbi_params_t *params, void *data),
+        ogs_sbi_request_t* (*build)(lmf_sbi_params_t *params, void *data),
         lmf_sbi_params_t *params, void *data)
 {
     int rv;
-    ogs_sbi_xact_t *xact = NULL, **txact = NULL;
+    ogs_sbi_xact_t *xact = NULL;
 
-	ogs_pool_id_t id = 0;
+	ogs_pool_id_t id = OGS_INVALID_POOL_ID;
 	ogs_sbi_object_t *sbi = NULL;
 
     ogs_assert(service_type);
@@ -96,12 +96,10 @@ int lmf_amf_sbi_discover_and_send(
 		case LMF_SBI_PARAMS_TYPE_LOCATION_REQUEST:
 			id = params->location_request->id;
 			sbi = &params->location_request->sbi;
-			txact = &params->location_request->xact;
 			break;
 		case LMF_SBI_PARAMS_TYPE_LCS_UP_CONTEXT:
 			id = params->lcs_up_context->id;
 			sbi = &params->lcs_up_context->sbi;
-			txact = &params->lcs_up_context->xact;
 			break;
 		default:
 			ogs_error("Unknown parameter type %.2x", params->type);
@@ -117,13 +115,10 @@ int lmf_amf_sbi_discover_and_send(
         return OGS_ERROR;
     }
 
-    *txact = xact;
-
     rv = ogs_sbi_discover_and_send(xact);
     if (rv != OGS_OK) {
         ogs_error("ogs_sbi_discover_and_send() failed");
         ogs_sbi_xact_remove(xact);
-        *txact = 0;
         return rv;
     }
 

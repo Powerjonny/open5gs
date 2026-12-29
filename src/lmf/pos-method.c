@@ -46,9 +46,10 @@ static lmf_pos_method_desc_t pos_method_table[POS_METHOD_MAX][POS_MODE_MAX] = {
  *
  * @location_request: location request for which the positioning method is looked up
  * @capabilities: true, if bit masks in @location_request->....capabilities is preferred for lookup (UE based / UE assisted mode only)
- * @list: target list where found table entries will be added.
+ *
+ * return: first positioning method that is matched in the internal table
  */
-void lmf_find_positioning_methods_by_mode(lmf_location_request_t *location_request, bool capabilities, ogs_list_t *list)
+lmf_pos_method_entry_t* lmf_find_positioning_method_by_mode(lmf_location_request_t *location_request, bool capabilities)
 {
     int i, j;
     uint64_t *mask, *mask_entry, tmp;
@@ -59,7 +60,6 @@ void lmf_find_positioning_methods_by_mode(lmf_location_request_t *location_reque
 
     ogs_assert(location_request);
     ogs_assert(location_request->mode < POS_MODE_MAX && location_request->mode >= 0);
-    ogs_assert(list);
 
     for(i = 0, mask = 0; i < POS_METHOD_MAX; i++, mask = 0)
     {
@@ -158,18 +158,27 @@ void lmf_find_positioning_methods_by_mode(lmf_location_request_t *location_reque
                     ogs_assert_if_reached();
             }
 
-            if((*mask & *mask_entry) != *mask_entry)
+            /* For UE based mode: We need a method that provides all data of the assistance data request. */
+            if(location_request->mode == POS_MODE_UE_BASED)
             {
-                continue;
+                if((*mask & *mask_entry) != *mask)
+                {
+                    continue;
+                }
             }
 
-            /*
-             * If GAD shape and LCS QoS are also available for the
-             * location estimate, we will check against them.
-             */
-            if(location_request->mode != POS_MODE_UE_BASED)
+            /* For UE assisted mode: We need all data that is required by the current method */
+            else
             {
-                /* LCS QoS */
+                if((*mask & *mask_entry) != *mask_entry)
+                {
+                    continue;
+                }
+
+                /*
+                 * If GAD shape and LCS QoS are also available for the
+                 * location estimate, we will check against them.
+                 */
                 if(location_request->qos)
                 {
                     /* Horizontal accuracy check */
@@ -218,10 +227,11 @@ void lmf_find_positioning_methods_by_mode(lmf_location_request_t *location_reque
                 }
             }
 
-            /* Adding entry to list */
-            ogs_list_add(list, entry);
+            return entry;
         }
     }
+
+    return NULL;
 }
 
 const char*
@@ -242,7 +252,7 @@ lmf_get_positioning_method_name(lmf_pos_method_t method)
             return "Combined positioning method";
 
         default:
-            return "UNKNOWN";
+            return "unknown";
     }
 }
 

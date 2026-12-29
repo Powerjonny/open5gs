@@ -108,7 +108,6 @@ typedef struct lmf_lcs_up_context_s {
 	ogs_lnode_t lnode;
 
 	ogs_sbi_object_t sbi;                   /* SBI object for transactions */
-	ogs_sbi_xact_t *xact;                   /* Transaction for AMF communication */
 
 	char *supi;								/* SUPI of corresponding UE */
 	char *amf_id;							/* NF ID of target AMF if known */
@@ -187,6 +186,32 @@ typedef enum {
     POS_MODE_MAX
 } lmf_pos_mode_t;
 
+struct lmf_location_request_s;
+
+typedef struct lmf_pos_method_entry_s
+{
+    const char *name;           /* user-defined name of this positioning method */
+    lmf_pos_method_t method;    /* positioning method (value is unknown when this entry is taken from table) */
+
+    union {
+        /* UE based mode */
+        struct {
+            uint64_t requested;                                                     /* bitmask to indicate the requested assistance data type(s) */
+            ogs_lpp_assistance_data_t* (*provide)(struct lmf_location_request_s*);  /* callback to provide the requested assistance data */
+        } ue_based;
+
+        /* UE assisted / network based mode */
+        struct {
+            uint64_t needed;                                /* bitmask to indicate the required measurement types */
+            uint32_t num;                                   /* max. number of needed measurements of used measurement type(s) */
+            OpenAPI_supported_gad_shapes_e result_shape;    /* GAD shape of estimated location */
+            OpenAPI_location_qo_s_t qos;                    /* QoS that are complied with */
+
+            OpenAPI_geographic_area_t* (*estimate)(struct lmf_location_request_s*);    /* positioning algorithm callback */
+        } other;
+    };
+} lmf_pos_method_entry_t;
+
 typedef struct lmf_location_request_s {
     ogs_lnode_t lnode;
 
@@ -217,8 +242,6 @@ typedef struct lmf_location_request_s {
     ogs_pkbuf_t *lpp_messages[3];        /* Included LPP messages (up to 3) of the MO-LR */
     uint8_t num_lpp_messages;
 
-    ogs_sbi_xact_t *xact;                /* Transaction for AMF communication */
-
 	/* LPP context */
 	struct
 	{
@@ -248,28 +271,31 @@ typedef struct lmf_location_request_s {
 
         struct {
             uint64_t mask_method;                           /* methods for which measurements are provided */
-            uint64_t mask_meas;                             /* provided measurements */
+            uint64_t mask_meas;                             /* provided measurements types */
 
-            //TODO: add LPP IEs here as reference
+            ogs_lpp_location_info_t *req;                   /* received LPP IE */
         } loc_information;
 
         struct {
             uint64_t mask_method;                           /* methods for which assistance data is requested */
             uint64_t mask_data;                             /* requested assistance data values */
 
-            //TODO: add LPP IEs here as reference
+            ogs_lpp_req_assistance_data_t *req;             /* received LPP IE */
         } assistance_data;
 
 		bool user_plane;									/* true, if LPP messages are exchanged over user plane */
 	} lpp;
 
-    OpenAPI_geographic_area_t *location;  /* If initialized, it contains the calculated position of the UE */
+    union {
+        OpenAPI_geographic_area_t *location;                /* calculated position of the UE (UE assisted / network based mode only) */
+        ogs_lpp_assistance_data_t *assistance_data;         /* provided assistance data that were requested (UE based mode only) */
+    };
 
     /* Callback */
-    ogs_sbi_client_t *client;            /* Client for callback */
+    ogs_sbi_client_t *client;                               /* client for callback */
 
     /* Stream reference for async response (stored as stream_id) */
-    ogs_pool_id_t stream_id;             /* Stream ID for async response */
+    ogs_pool_id_t stream_id;                                /* stream ID for async response */
 
 	/* Timer */
 #define CLEAR_LMF_ALL_TIMERS(__lMF) \
@@ -334,10 +360,10 @@ int lmf_context_parse_config(void);
 int lmf_context_nf_info(void);
 
 /* Location request management */
-lmf_location_request_t* lmf_location_request_add(void);
-void lmf_location_request_remove(lmf_location_request_t *location_request);
+lmf_location_request_t* lmf_create_location_request(void);
+void lmf_remove_location_request(lmf_location_request_t *location_request);
 void lmf_location_request_remove_all(void);
-void lmf_location_request_cancel(lmf_location_request_t *location_request, const char *message, int result_code, const char *cause);
+void lmf_cancel_location_request(lmf_location_request_t *location_request, const char *message, int result_code, const char *cause);
 
 lmf_location_request_t* lmf_location_request_find_by_id(ogs_pool_id_t id);
 lmf_location_request_t* lmf_location_request_try_find_by_id(ogs_pool_id_t id);

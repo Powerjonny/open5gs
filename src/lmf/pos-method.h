@@ -58,31 +58,6 @@ typedef enum {
     LMF_MEAS_TYPE_MAX
 } lmf_meas_type_t;
 
-typedef struct lmf_pos_method_entry_s
-{
-    ogs_lnode_t lnode;
-
-    const char *name;           /* user-defined name of this positioning method */
-    lmf_pos_method_t method;    /* positioning method (value is unknown when this entry is taken from table) */
-
-    union {
-        /* UE based mode */
-        struct {
-            uint64_t requested;                         /* bitmask to indicate the requested assistance data type(s) */
-            void (*provide)(lmf_location_request_t*);   /* callback to provide the requested assistance data */
-        } ue_based;
-
-        /* UE assisted / network based mode */
-        struct {
-            uint64_t needed;                                /* bitmask to indicate the required measurement types */
-            uint32_t num;                                   /* max. number of needed measurements of used measurement type(s) */
-            OpenAPI_supported_gad_shapes_e result_shape;    /* GAD shape of estimated location */
-            OpenAPI_location_qo_s_t qos;                    /* QoS that are complied with */
-
-            OpenAPI_geographic_area_t* (*estimate)(lmf_location_request_t*);    /* positioning algorithm callback */
-        } other;
-    };
-} lmf_pos_method_entry_t;
 
 #define POS_METHOD_DESC_ENTRY_MAX 8
 typedef struct lmf_pos_method_desc_s
@@ -95,7 +70,7 @@ typedef struct lmf_pos_method_desc_s
 lmf_pos_method_desc_t* lmf_get_positioning_methods_by_id(lmf_pos_method_t, lmf_pos_mode_t);
 const char* lmf_get_positioning_method_name(lmf_pos_method_t);
 const char* lmf_get_positioning_mode_name(lmf_pos_mode_t);
-void lmf_find_positioning_methods_by_mode(lmf_location_request_t*, bool, ogs_list_t*);
+lmf_pos_method_entry_t* lmf_find_positioning_method_by_mode(lmf_location_request_t*, bool);
 
 /* -- HERE: ADDING PROTOTYPES OF POSITIONING METHODS DEFINED IN /methods -- */
 OpenAPI_geographic_area_t* fp_nr_ecid(lmf_location_request_t*);

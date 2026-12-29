@@ -327,7 +327,7 @@ int lmf_context_parse_config(void)
 /* ######################## LOCATION REQUEST ########################### */
 /* ##################################################################### */
 
-lmf_location_request_t *lmf_location_request_add(void)
+lmf_location_request_t* lmf_create_location_request(void)
 {
     lmf_location_request_t *location_request = NULL;
     lmf_event_t e;
@@ -341,6 +341,7 @@ lmf_location_request_t *lmf_location_request_add(void)
 
     /* Initialize SBI object */
     ogs_list_init(&location_request->sbi.xact_list);
+    location_request->sbi.type = OGS_SBI_OBJ_LR_TYPE;
 
     /* Initialize stream_id to invalid */
     location_request->stream_id = OGS_INVALID_POOL_ID;
@@ -375,14 +376,14 @@ lmf_location_request_t *lmf_location_request_add(void)
     return location_request;
 }
 
-void lmf_location_request_remove(lmf_location_request_t *location_request)
+void lmf_remove_location_request(lmf_location_request_t *location_request)
 {
 	lmf_event_t e;
     int i;
 
     ogs_assert(location_request);
 
-	/* Shutdown state machine(s), if enabled */
+	/* Shutdown state machine(s), if running */
     if(OGS_FSM_STATE(&location_request->lpp.sm))
     {
         memset(&e, 0, sizeof(lmf_event_t));
@@ -396,9 +397,6 @@ void lmf_location_request_remove(lmf_location_request_t *location_request)
 
     /* Remove location request from list */
     ogs_list_remove(&self.location_request_list, location_request);
-
-    /* Clear xact pointer first to avoid double-free when ogs_sbi_xact_remove_all is called */
-    location_request->xact = NULL;
 
     if (location_request->supi)
     {
@@ -428,7 +426,7 @@ void lmf_location_request_remove(lmf_location_request_t *location_request)
         }
     }
 
-    /* ogs_sbi_xact_remove_all will remove and free all xacts (including the one we stored in xact) */
+    /* Free SBI object and ongoing transactions */
     ogs_sbi_xact_remove_all(&location_request->sbi);
     ogs_sbi_object_free(&location_request->sbi);
 
@@ -440,10 +438,10 @@ void lmf_location_request_remove_all(void)
     lmf_location_request_t *location_request = NULL, *next_location_request = NULL;
 
     ogs_list_for_each_safe(&self.location_request_list, next_location_request, location_request)
-        lmf_location_request_remove(location_request);
+        lmf_remove_location_request(location_request);
 }
 
-void lmf_location_request_cancel(lmf_location_request_t *location_request, const char *message, int result_code, const char *cause)
+void lmf_cancel_location_request(lmf_location_request_t *location_request, const char *message, int result_code, const char *cause)
 {
 	const char *ptr;
 	ogs_sbi_stream_t *stream = NULL;
@@ -471,7 +469,7 @@ void lmf_location_request_cancel(lmf_location_request_t *location_request, const
 	ogs_info("[%s] Remove Location Request (LCS ID=%d)", location_request->supi, location_request->correlation_id);
 
     /* Remove location request */
-    lmf_location_request_remove(location_request);
+    lmf_remove_location_request(location_request);
 }
 
 static lmf_location_request_t *lmf_location_request_lookup(ogs_pool_id_t id)
@@ -624,6 +622,7 @@ lmf_lcs_up_context_t* lmf_create_lcs_up_context(const char *supi, bool lpp, bool
 
 	/* Initialize SBI object */
     ogs_list_init(&ctx->sbi.xact_list);
+    ctx->sbi.type = OGS_SBI_OBJ_LCS_UP_TYPE;
 
 	/* Adding to LMF's internal list */
 	ogs_list_add(&self.lcs_up_context_list, ctx);
@@ -694,9 +693,7 @@ void lmf_remove_lcs_up_context(lmf_lcs_up_context_t *ctx)
 		ogs_free(ctx->message);
 	}
 
-    ctx->xact = NULL;
-
-	/* ogs_sbi_xact_remove_all will remove and free all xacts (including the one we stored in xact) */
+	/* Free SBI object and ongoing transactions */
     ogs_sbi_xact_remove_all(&ctx->sbi);
     ogs_sbi_object_free(&ctx->sbi);
 
