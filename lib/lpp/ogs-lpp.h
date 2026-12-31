@@ -818,7 +818,7 @@
 
 #define OGS_LPP_INSIDE
 
-#include "lpp/conv.h"
+#include "lpp/session.h"
 #include "lpp/message.h"
 
 #undef OGS_LPP_INSIDE

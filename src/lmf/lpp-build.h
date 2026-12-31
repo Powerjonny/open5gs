@@ -26,9 +26,10 @@
 extern "C" {
 #endif
 
-ogs_pkbuf_t* lpp_build_request_capabilities_full(ogs_lpp_session_t *session, bool is_cp);
-ogs_pkbuf_t* lpp_build_acknowledgement_message(ogs_lpp_session_t *session);
-ogs_pkbuf_t* lpp_build_error_message(ogs_lpp_session_t *session, long cause, bool is_cp);
+ogs_pkbuf_t* lpp_build_request_capabilities_full(lmf_location_request_t*, ogs_lpp_transaction_t*, void*);
+ogs_pkbuf_t* lpp_build_request_location_information_message(lmf_location_request_t*, ogs_lpp_transaction_t*, void*);
+ogs_pkbuf_t* lpp_build_acknowledgement_message(lmf_location_request_t*, ogs_lpp_transaction_t*, void*);
+ogs_pkbuf_t* lpp_build_error_message(lmf_location_request_t*, ogs_lpp_transaction_t*, void*);
 
 #ifdef __cplusplus
 }

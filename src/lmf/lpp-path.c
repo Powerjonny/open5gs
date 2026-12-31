@@ -20,7 +20,8 @@
 #include "namf-build.h"
 #include "sbi-path.h"
 
-int lpp_send_to_amf(lmf_location_request_t *request, ogs_pkbuf_t *pkbuf, lmf_timer_e timer_id)
+int
+lpp_send_to_amf(lmf_location_request_t *request, ogs_pkbuf_t *pkbuf, bool retransmit)
 {
 	int rv = OGS_OK;
 	lmf_n1n2_message_params_t params;
@@ -29,7 +30,7 @@ int lpp_send_to_amf(lmf_location_request_t *request, ogs_pkbuf_t *pkbuf, lmf_tim
 	lmf_sbi_params_t sbi_params;
 
 	ogs_assert(request);
-	ogs_assert(pkbuf);
+    ogs_assert(pkbuf);
 
 	/* Create parameter structure to build SBI message */
 	memset(&params, 0, sizeof(lmf_n1n2_message_params_t));
@@ -47,11 +48,7 @@ int lpp_send_to_amf(lmf_location_request_t *request, ogs_pkbuf_t *pkbuf, lmf_tim
 	}
 
 	discovery_option = ogs_sbi_discovery_option_new();
-	if(!discovery_option)
-	{
-		ogs_warn("[%s] LPP message transfer to AMF is done without discovery option.", request->supi);
-		goto send;
-	}
+	ogs_assert(discovery_option);
 
 	nf_instance = ogs_sbi_nf_instance_find(request->amf_id);
     if (nf_instance && nf_instance->nf_type == OpenAPI_nf_type_AMF) {
@@ -60,11 +57,25 @@ int lpp_send_to_amf(lmf_location_request_t *request, ogs_pkbuf_t *pkbuf, lmf_tim
 
 send:
 	rv = lmf_amf_sbi_discover_and_send(OGS_SBI_SERVICE_TYPE_NAMF_COMM, discovery_option, (ogs_sbi_request_t *(*)(lmf_sbi_params_t *, void *))lmf_namf_build_n1_message_transfer, &sbi_params, &params);
+    ogs_expect(rv == OGS_OK);
+    ogs_assert(rv != OGS_ERROR);
 
-	/* Start corresponding timer if provided */
-    if(rv == OGS_OK && timer_id == LMF_TIMER_LPP)
+	/* Start retransmission timer if desired */
+    if(retransmit)
 	{
-        ogs_timer_start(request->lpp_cp.timer, lmf_timer_cfg(timer_id)->duration);
+        /* If the message is sent for the first time, we store it for retransmission */
+        if(!request->lpp_cp.pkbuf)
+        {
+            request->lpp_cp.pkbuf = pkbuf;
+        }
+        ogs_assert(request->lpp_cp.pkbuf == pkbuf);
+
+        ogs_timer_start(request->lpp_cp.timer, lmf_timer_cfg(LMF_TIMER_LPP)->duration);
+    }
+
+    else
+    {
+        ogs_pkbuf_free(pkbuf);
     }
 
 	return rv;
@@ -79,7 +90,7 @@ send:
  *
  * return: OGS_OK on success, OGS_ERROR otherwise
  */
-int
+static int
 lpp_send_to_ue(lmf_lcs_up_context_t *context, ogs_pkbuf_t *pkbuf, ogs_pool_id_t lcs_id)
 {
 	int rv;
@@ -118,6 +129,8 @@ lpp_send_to_ue(lmf_lcs_up_context_t *context, ogs_pkbuf_t *pkbuf, ogs_pool_id_t 
 	lpp = (ogs_upp_lcs_lpp_payload_t*) upp.lcs.dl_lcs_up_transport.payload.contents;
 	lpp->length = htons(pkbuf->len);
 	memcpy(lpp->message, pkbuf->data, pkbuf->len);
+
+    ogs_pkbuf_free(pkbuf);
 
 	/* Adding Session Identity IE by using the LCS Correlation Identifier */
 	tmp = ogs_msprintf("%d", lcs_id);
@@ -167,4 +180,86 @@ lpp_send_to_ue(lmf_lcs_up_context_t *context, ogs_pkbuf_t *pkbuf, ogs_pool_id_t 
 	ogs_pkbuf_free(message);
 
 	return OGS_OK;
+}
+
+/*
+ * lmf_lpp_send_to_ue - build and send a LPP message over a data plane to a UE
+ *
+ * @build: callback to generate the target LPP message
+ * @location_request: location request for which the LPP message is sent.
+ * @transaction: transaction of the corresponding LPP session, where the LPP message to be sent belongs to
+ * @data: user data that can be used by @build
+ * @retransmit: true, if the LPP message must be retransmitted (control plane only)
+ *
+ * return: OGS_OK on success, OGS_ERROR otherwise
+ *
+ * NOTE: If the LPP message is retransmitted, @build shall be set to 0. In this case,
+ *       location_request->lpp_cp.pkbuf is used instead. Therefore, the @build must be set
+ *       if the LPP message is sent for the first time!
+ */
+int lmf_lpp_send_to_ue(ogs_pkbuf_t* (*build)(lmf_location_request_t*, ogs_lpp_transaction_t*, void*),
+                       lmf_location_request_t *location_request, ogs_lpp_transaction_t *transaction, void *data, bool retransmit)
+{
+    int rv;
+    uint8_t sqn_tx;
+    ogs_pkbuf_t *pkbuf = NULL;
+    ogs_lpp_pending_t *pending = NULL;
+    lmf_lcs_up_context_t *up_context = NULL;
+
+    ogs_assert(location_request);
+
+    /* Build LPP message */
+    if(build)
+    {
+        pkbuf = build(location_request, transaction, data);
+        ogs_assert(pkbuf);
+    }
+
+    /* Send LPP message over target data plane */
+    if(!location_request->lpp.user_plane)
+    {
+        if(!pkbuf)
+        {
+            ogs_assert(retransmit && location_request->lpp_cp.pkbuf);
+            pkbuf = location_request->lpp_cp.pkbuf;
+        }
+
+        /*
+         * If a LPP message shall be sent for the first time,
+         * we have to check if the last message was already acknowledged.
+         * To find this out, we only check, if there is currently a
+         * LPP message that is stored for retransmission.
+         * (because, when an acknowledgement is received, the timer is cleared.)
+         */
+        else if(location_request->lpp_cp.pkbuf)
+        {
+            sqn_tx = (location_request->lpp.session.sqn_tx + ogs_list_count(&location_request->lpp.session.pending) + 1) % 256; //to prevent overflow
+            ogs_lpp_add_pending_entry(&location_request->lpp.session, pkbuf, sqn_tx);
+
+            return OGS_OK;
+        }
+
+        rv = lpp_send_to_amf(location_request, pkbuf, retransmit);
+    }
+
+    else
+    {
+        ogs_assert(build);
+
+        /* Get corresponding LCS-UP context */
+        up_context = lmf_find_lcs_up_context_by_supi(location_request->supi);
+        if(!up_context)
+        {
+            ogs_error("[%s] LCS-UP context has already been removed.", location_request->supi);
+            return OGS_ERROR;
+        }
+        rv = lpp_send_to_ue(up_context, pkbuf, location_request->correlation_id);
+    }
+
+    /*
+     * @pkbuf is always freed after transmission over user plane.
+     * On control plane, @pkbuf is stored in @location_request->lpp_cp.pkbuf if retransmission needed.
+     */
+
+    return rv;
 }

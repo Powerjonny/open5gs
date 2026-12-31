@@ -158,10 +158,13 @@ lmf_pos_method_entry_t* lmf_find_positioning_method_by_mode(lmf_location_request
                     ogs_assert_if_reached();
             }
 
-            /* For UE based mode: We need a method that provides all data of the assistance data request. */
+            /*
+             * For UE based mode: We need a method that provides exactly the
+             * data of the assistance data request.
+             */
             if(location_request->mode == POS_MODE_UE_BASED)
             {
-                if((*mask & *mask_entry) != *mask)
+                if(*mask != *mask_entry)
                 {
                     continue;
                 }

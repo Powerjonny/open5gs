@@ -26,6 +26,7 @@
 extern "C" {
 #endif
 
+bool lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request, ogs_lpp_transaction_t **transaction);
 void lmf_lpp_handle_provide_capabilities_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request);
 void lmf_lpp_handle_provide_location_information_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request);
 

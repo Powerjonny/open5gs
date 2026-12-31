@@ -36,16 +36,9 @@ typedef LPP_ProvideAssistanceData_r9_IEs_t ogs_lpp_assistance_data_t;
 typedef LPP_RequestAssistanceData_r9_IEs_t ogs_lpp_req_assistance_data_t;
 typedef LPP_ProvideLocationInformation_r9_IEs_t ogs_lpp_location_info_t;
 
-typedef struct ogs_lpp_session_s {
-    LPP_SequenceNumber_t sqn_tx;			 /* last sequence number used for transmission of a LPP message towards the UE */
-	LPP_SequenceNumber_t sqn_rx;   			 /* last sequence number that was used by the UE to transmit a LPP message */
-	LPP_LPP_TransactionID_t transaction; 	 /* current transaction between LMF and UE */
-	bool duplicate_detected;                 /* true, if a LPP message has been received twice (CP only) */
-	bool transaction_completed;				 /* true, if an ongoing transaction has been completed. */
-} ogs_lpp_session_t;
-
+/* Prototypes for ASN.1 UPER codec */
 int ogs_lpp_decode(ogs_lpp_message_t *message, ogs_pkbuf_t *pkbuf);
-ogs_pkbuf_t *ogs_lpp_encode(ogs_lpp_message_t *message);
+ogs_pkbuf_t* ogs_lpp_encode(ogs_lpp_message_t *message);
 void ogs_lpp_free(ogs_lpp_message_t *message);
 
 #ifdef __cplusplus

@@ -366,10 +366,8 @@ lmf_location_request_t* lmf_create_location_request(void)
     e.lr_id = location_request->id;
     ogs_fsm_init(&location_request->lpp.sm, lpp_state_initial, lpp_state_final, &e);
 
-	/* Reset LPP session parameters */
-	location_request->lpp.session.transaction.transactionNumber = -1;
-	location_request->lpp.session.sqn_tx = -1;
-	location_request->lpp.session.sqn_rx = -1;
+	/* Initialize LPP session */
+	ogs_lpp_init_session(&location_request->lpp.session);
 
     ogs_list_add(&self.location_request_list, location_request);
 
@@ -390,6 +388,9 @@ void lmf_remove_location_request(lmf_location_request_t *location_request)
         e.lr_id = location_request->id;
         ogs_fsm_fini(&location_request->lpp.sm, &e);
     }
+
+    /* Clear LPP session */
+    ogs_lpp_clear_session(&location_request->lpp.session);
 
 	/* Delete all timers */
     CLEAR_LMF_ALL_TIMERS(location_request);

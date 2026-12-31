@@ -18,7 +18,197 @@
  */
 
 #include "lpp-handler.h"
+#include "lpp-build.h"
+#include "lpp-path.h"
 #include "pos-method.h"
+
+static void
+lmf_lpp_update_sqn_tx(lmf_location_request_t *location_request, long ack)
+{
+    int rv;
+    ogs_lpp_session_t *session = 0;
+    ogs_lpp_pending_t *pending = 0;
+
+    ogs_assert(location_request);
+    ogs_assert(!location_request->lpp.user_plane);
+
+    /* Check ACK value */
+    if(ack < 0 || ack >= 256)
+    {
+        return;
+    }
+
+    /* Update LPP session*/
+    session = &location_request->lpp.session;
+
+    /* Acknowledgment of last LPP message */
+    if(ack == session->sqn_tx)
+    {
+        CLEAR_LMF_LR_TIMER(location_request->lpp_cp);
+        session->sqn_tx = (session->sqn_tx + 1) % 256;
+
+        /* Send next LPP message if pending */
+        if(ogs_list_count(&session->pending))
+        {
+            pending = ogs_lpp_find_pending_entry_by_sqn(session, session->sqn_tx);
+
+            if(!pending)
+            {
+                ogs_warn("[%s] LPP ACK for SQN=%ld received. No entry found for SQN=%d in pending list (%d entries).",
+                            location_request->supi, ack, session->sqn_tx, ogs_list_count(&session->pending));
+                return;
+            }
+
+            /* Send pending LPP message to UE (@pending->message is used for retransmission) */
+            rv = lpp_send_to_amf(location_request, pending->message, true);
+            ogs_expect(rv == OGS_OK);
+            ogs_assert(rv != OGS_ERROR);
+
+            /* Remove pending entry from session list */
+            pending->message = 0;
+            ogs_lpp_remove_pending_entry(session, pending);
+        }
+    }
+}
+
+/*
+ * lmf_lpp_verify_message - check LPP message header (reliable transport on control plane, transaction handling, ...)
+ *
+ * @message: received LPP message to be processed
+ * @location_request: location request / LPP session where @message belongs to
+ * @transaction: pointer that is initialized with the corresponding LPP transaction (if available)
+ *
+ * return: true on success (processing of @message shall be continued), false otherwise
+ *
+ * NOTE: If the UE initiates a new transaction, @transaction->type must be set afterwards manually!
+ */
+bool
+lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request, ogs_lpp_transaction_t **transaction)
+{
+    ogs_lpp_session_t *session = 0;
+    bool is_up = false;
+    int rv;
+
+    ogs_assert(message);
+    ogs_assert(location_request);
+    ogs_assert(transaction);
+
+    *transaction = 0;
+
+    /* Get current LPP session and used data plane from location request */
+    session = &location_request->lpp.session;
+    is_up = location_request->lpp.user_plane;
+
+    /* Control Plane: Ensure reliable transport (TS 37.355, 4.3) */
+    if(!is_up)
+    {
+        /* Acknowledgement only check */
+        if(!message->lpp_MessageBody)
+        {
+            /* Update TX SQN of session if ACK is present */
+            if(message->acknowledgement &&
+               message->acknowledgement->ackIndicator)
+            {
+                lmf_lpp_update_sqn_tx(location_request, *message->acknowledgement->ackIndicator);
+            }
+
+            return false;
+        }
+
+        /* Duplicate Detection (TS 37.355, 4.3.2) */
+        if(message->sequenceNumber && *message->sequenceNumber == session->sqn_rx)
+        {
+            ogs_warn("[%s] Duplicated LPP message (SQN=%ld) received. Sending ACK to UE.", location_request->supi, session->sqn_rx);
+
+            rv = lmf_lpp_send_to_ue(lpp_build_acknowledgement_message, location_request, NULL, NULL, false);
+            ogs_expect(rv == OGS_OK);
+            ogs_assert(rv != OGS_ERROR);
+
+            return false;
+        }
+
+        /* Looking for the corresponding LPP transaction */
+        if(message->transactionID)
+        {
+            *transaction = ogs_lpp_find_transaction_by_id(session, message->transactionID->transactionNumber);
+            if(!transaction)
+            {
+                /* If we are the initiator, we return immediately */
+                if(message->transactionID->initiator != LPP_Initiator_targetDevice)
+                {
+                    ogs_error("[%s] LPP transaction (ID=%ld, LCS ID=%d) was already removed.", location_request->supi,
+                            message->transactionID->transactionNumber, location_request->correlation_id);
+                    return true;
+                }
+
+                /* Otherwise, we create a new transaction that is initiated by the UE */
+                *transaction = ogs_lpp_create_transaction(session, LPP_TRANSACTION_TYPE_MAX, LPP_TRANSACTION_INITIATOR_UE);
+            }
+        }
+
+        return true;
+    }
+
+    /* User Plane: Reliable transport is ensured by lower layers. */
+    else
+    {
+        /*
+         * If there is no transaction ID included,
+         * we send an error message with cause lppMessageHeaderError.
+         */
+        if(!message->transactionID)
+        {
+            rv = lmf_lpp_send_to_ue(lpp_build_error_message, location_request, NULL,
+                OGS_UINT_TO_POINTER(LPP_CommonIEsError__errorCause_lppMessageHeaderError), false);
+
+            ogs_expect(rv == OGS_OK);
+            ogs_assert(rv != OGS_ERROR);
+        }
+
+        /* We are looking for the corresponding transaction first. */
+        *transaction = ogs_lpp_find_transaction_by_id(session, message->transactionID->transactionNumber);
+        if(*transaction == NULL)
+        {
+            ogs_error("[%s] LPP transaction (ID=%ld) not found.", location_request->supi, message->transactionID->transactionNumber);
+
+            rv = lmf_lpp_send_to_ue(lpp_build_error_message, location_request, NULL,
+                OGS_UINT_TO_POINTER(LPP_CommonIEsError__errorCause_lppMessageHeaderError), false);
+
+            ogs_expect(rv == OGS_OK);
+            ogs_assert(rv != OGS_ERROR);
+        }
+
+        /*
+         * We send an Error message to the UE,
+         * if there is no message body included.
+         */
+        if(!message->lpp_MessageBody)
+        {
+            /*
+             * TS 37.355, 5.4.3:
+             *
+             * [I]f the LPP-TransactionID matches the LPP-TransactionID for a procedure that is still ongoing for the same
+             * session and the message type is invalid for the current state of the procedure ...
+             * ... abort the ongoing procedure[,] return an LPP Error message to the sender
+             * and include the received transaction ID and type of error
+             */
+            ogs_error("[%s] LPP transaction (ID=%d) is aborted due to invalid message.", location_request->supi, (*transaction)->id);
+
+            rv = lmf_lpp_send_to_ue(lpp_build_error_message, location_request, *transaction,
+                    OGS_UINT_TO_POINTER(LPP_CommonIEsError__errorCause_lppMessageBodyError), false);
+
+            ogs_expect(rv == OGS_OK);
+            ogs_assert(rv != OGS_ERROR);
+
+            /* Remove transaction */
+            ogs_lpp_remove_transaction(session, *transaction);
+            *transaction = 0;
+            return false;
+        }
+    }
+
+    return true;
+}
 
 void
 lmf_lpp_handle_provide_capabilities_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request)

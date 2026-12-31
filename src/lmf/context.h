@@ -227,6 +227,7 @@ typedef struct lmf_location_request_s {
     OpenAPI_list_t *gad_shapes;          /* Supported GAD shapes */
 
     lmf_pos_mode_t mode;                 /* Positioning mode (default: UE assisted) */
+    lmf_pos_method_entry_t *method;      /* Assigned positioning method */
 
     struct
     {

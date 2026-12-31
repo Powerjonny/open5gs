@@ -16,7 +16,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 liblpp_sources = files('''
-    conv.c
+    session.c
     message.c
 '''.split())
 

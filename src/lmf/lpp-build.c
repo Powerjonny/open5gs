@@ -19,86 +19,11 @@
 
 #include "lpp-build.h"
 
-/*
- * addTransactionID - add TransactionID field to LPP message header
- *
- * @session: current LPP session
- * @message: target LPP message
- * @is_end: true, if this message is the last of the current transaction.
- *
- * return: true on success, false otherwise
- */
-static bool
-addTransactionID(ogs_lpp_session_t *session, ogs_lpp_message_t *message, bool is_end)
-{
-    ogs_assert(session);
-	ogs_assert(message);
-
-    /* If there is currently an ongoing transaction... */
-    if(session->transaction.transactionNumber >= 0)
-    {
-        /* Add transaction parameters */
-        if(!message->transactionID && (message->transactionID = CALLOC(1, sizeof(LPP_LPP_TransactionID_t))) == NULL)
-        {
-            ogs_error("Allocating TransactionID header field failed: %s.", strerror(errno));
-            return false;
-        }
-        message->transactionID->initiator = session->transaction.initiator;
-        message->transactionID->transactionNumber = session->transaction.transactionNumber;
-
-        /* Consider the current transaction as final */
-        if(is_end)
-        {
-            message->endTransaction = 1;
-            session->transaction_completed = true;
-        }
-    }
-
-    return true;
-}
-
-/*
- * addAcknowledgement - adding sequence number and acknowledgment request to LPP message header.
- *
- * @session: current LPP session
- * @message: target LPP message
- * @is_cp: true, if an acknowledgement indicator must be added (control plane message received before).
- *
- * return: true on success, false otherwise
- */
-static bool
-addAcknowledgement(ogs_lpp_session_t *session, ogs_lpp_message_t *message, bool is_cp)
-{
-    ogs_assert(session);
-	ogs_assert(message);
-
-    /* Allocate required header fields  */
-    if((!message->sequenceNumber && (message->sequenceNumber = CALLOC(1, sizeof(LPP_SequenceNumber_t))) == NULL) ||
-       (!message->acknowledgement && (message->acknowledgement = CALLOC(1, sizeof(LPP_Acknowledgement_t))) == NULL))
-    {
-        ogs_error("Allocating LPP message header fields failed: %s.", strerror(errno));
-        return false;
-    }
-
-    /* Assign sequence number and acknowledgment request */
-    *message->sequenceNumber = session->sqn_tx + 1;
-    message->acknowledgement->ackRequested = 1;
-
-    if(is_cp && !message->acknowledgement->ackIndicator && (message->acknowledgement->ackIndicator = CALLOC(1, sizeof(LPP_SequenceNumber_t))) == NULL)
-    {
-        ogs_error("Allocating LPP message header fields for acknowledgement failed: %s.", strerror(errno));
-        return false;
-    }
-    *message->acknowledgement->ackIndicator = session->sqn_rx;
-
-    return true;
-}
-
 ogs_pkbuf_t*
-lpp_build_request_capabilities_full(ogs_lpp_session_t *session, bool is_cp)
+lpp_build_request_capabilities_full(lmf_location_request_t *location_request, ogs_lpp_transaction_t *transaction, void *data)
 {
+    ogs_lpp_session_t *session;
 	LPP_LPP_Message_t pdu;
-	LPP_LPP_TransactionID_t *transaction = NULL;
 	LPP_LPP_MessageBody_t *body = NULL;
 	LPP_RequestCapabilities_t *cap = NULL;
 	LPP_RequestCapabilities_r9_IEs_t *ie = NULL;
@@ -106,25 +31,29 @@ lpp_build_request_capabilities_full(ogs_lpp_session_t *session, bool is_cp)
 	LPP_CommonIEsRequestCapabilities_t *common = NULL;
 	LPP_A_GNSS_RequestCapabilities_t *gnss = NULL;
 
-	ogs_assert(session);
+	ogs_assert(location_request);
+    ogs_assert(transaction);
 
 	ogs_debug("RequestCapabilities");
 
+    session = &location_request->lpp.session;
+
 	/* Initialize message header */
 	memset(&pdu, 0, sizeof(LPP_LPP_Message_t));
-	pdu.transactionID = CALLOC(1, sizeof(LPP_LPP_TransactionID_t));
-	transaction = pdu.transactionID;
 
-	/* Request Capabilities is a new transaction (procedure) */
-	transaction->initiator = session->transaction.initiator = LPP_Initiator_locationServer;
-	transaction->transactionNumber = ++session->transaction.transactionNumber;
+	pdu.transactionID = CALLOC(1, sizeof(LPP_LPP_TransactionID_t));
+    ogs_assert(pdu.transactionID);
+	pdu.transactionID->initiator = transaction->initiator;
+	pdu.transactionID->transactionNumber = transaction->id;
 
 	/* For control plane only: Assign sequence number and acknowledgment indicator */
-	if(is_cp)
+	if(!location_request->lpp.user_plane)
 	{
 		pdu.sequenceNumber = CALLOC(1, sizeof(LPP_SequenceNumber_t));
-		*pdu.sequenceNumber = session->sqn_tx + 1;
+        ogs_assert(pdu.sequenceNumber);
+		*pdu.sequenceNumber = (session->sqn_tx + ogs_list_count(&session->pending) + 1) % 256; //to prevent overflow
 		pdu.acknowledgement = CALLOC(1, sizeof(LPP_Acknowledgement_t));
+        ogs_assert(pdu.acknowledgement);
 		pdu.acknowledgement->ackRequested = 1;
 	}
 
@@ -184,18 +113,29 @@ lpp_build_request_capabilities_full(ogs_lpp_session_t *session, bool is_cp)
 	return ogs_lpp_encode(&pdu);
 }
 
+ogs_pkbuf_t*
+lpp_build_request_location_information_message(lmf_location_request_t *location_request, ogs_lpp_transaction_t *transaction, void *data)
+{
+    //TODO
+    return NULL;
+}
 
 ogs_pkbuf_t*
-lpp_build_acknowledgement_message(ogs_lpp_session_t *session)
+lpp_build_acknowledgement_message(lmf_location_request_t *location_request, ogs_lpp_transaction_t *transaction, void *data)
 {
     ogs_lpp_message_t pdu;
+    ogs_lpp_session_t *session = 0;
 
-    ogs_assert(session);
+    ogs_assert(location_request);
+
+    session = &location_request->lpp.session;
 
     /* TS 37.355, 6.2: ACK messages only contain the acknowledgement field in message header. */
     memset(&pdu, 0, sizeof(pdu));
     pdu.acknowledgement = CALLOC(1, sizeof(LPP_Acknowledgement_t));
+    ogs_assert(pdu.acknowledgement);
     pdu.acknowledgement->ackIndicator = CALLOC(1, sizeof(LPP_SequenceNumber_t));
+    ogs_assert(pdu.acknowledgement->ackIndicator);
 
     /* Assign the last received sequence number */
     *pdu.acknowledgement->ackIndicator = session->sqn_rx;
@@ -216,35 +156,53 @@ lpp_build_acknowledgement_message(ogs_lpp_session_t *session)
  * return: encoded LPP Error message on success, NULL otherwise.
  */
 ogs_pkbuf_t*
-lpp_build_error_message(ogs_lpp_session_t *session, long cause, bool is_cp)
+lpp_build_error_message(lmf_location_request_t *location_request, ogs_lpp_transaction_t *transaction, void *data)
 {
     ogs_lpp_message_t pdu;
+    ogs_lpp_session_t *session = 0;
+    long cause = 0;
 
     LPP_Error_t *error = NULL;
 
-    ogs_assert(session);
+    ogs_assert(location_request);
+    ogs_assert(data);
 
     /* Initialize LPP message */
     memset(&pdu, 0, sizeof(ogs_lpp_message_t));
+    cause = OGS_POINTER_TO_UINT(data);
+    session = &location_request->lpp.session;
 
-    /* Adding transaction parameters */
-    if(!addTransactionID(session, &pdu, true))
+    /* Adding LPP transaction parameters if present */
+    if(transaction)
     {
-        goto err;
+        pdu.transactionID = CALLOC(1, sizeof(LPP_LPP_TransactionID_t));
+        ogs_assert(pdu.transactionID);
+        pdu.transactionID->initiator = transaction->initiator;
+        pdu.transactionID->transactionNumber = transaction->id;
     }
 
-    /* Adding sequence number and acknowledgment request (control plane only!) */
-    if(is_cp && !addAcknowledgement(session, &pdu, is_cp))
+    /* Control Plane: Adding sequence number and acknowledgment */
+    if(!location_request->lpp.user_plane)
     {
-        goto err;
+        pdu.sequenceNumber = CALLOC(1, sizeof(LPP_SequenceNumber_t));
+        ogs_assert(pdu.sequenceNumber);
+        *pdu.sequenceNumber = (session->sqn_tx + ogs_list_count(&session->pending) + 1) % 256; //to prevent overflow
+        pdu.acknowledgement = CALLOC(1, sizeof(LPP_Acknowledgement_t));
+        ogs_assert(pdu.acknowledgement);
+        pdu.acknowledgement->ackRequested = 1;
     }
 
     /* Adding message body IE */
     pdu.lpp_MessageBody = CALLOC(1, sizeof(LPP_LPP_MessageBody_t));
+    ogs_assert(pdu.lpp_MessageBody);
     pdu.lpp_MessageBody->choice.c1 = CALLOC(1, sizeof(struct LPP_LPP_MessageBody__c1));
+    ogs_assert(pdu.lpp_MessageBody->choice.c1);
     pdu.lpp_MessageBody->choice.c1->choice.error = CALLOC(1, sizeof(LPP_Error_t));
+    ogs_assert(pdu.lpp_MessageBody->choice.c1->choice.error);
     pdu.lpp_MessageBody->choice.c1->choice.error->choice.error_r9 = CALLOC(1, sizeof(LPP_Error_r9_IEs_t));
+    ogs_assert(pdu.lpp_MessageBody->choice.c1->choice.error->choice.error_r9);
     pdu.lpp_MessageBody->choice.c1->choice.error->choice.error_r9->commonIEsError = CALLOC(1, sizeof(LPP_CommonIEsError_t));
+    ogs_assert(pdu.lpp_MessageBody->choice.c1->choice.error->choice.error_r9->commonIEsError);
 
     pdu.lpp_MessageBody->present = LPP_LPP_MessageBody_PR_c1;
     pdu.lpp_MessageBody->choice.c1->present = LPP_LPP_MessageBody__c1_PR_error;
@@ -255,8 +213,5 @@ lpp_build_error_message(ogs_lpp_session_t *session, long cause, bool is_cp)
     error->choice.error_r9->commonIEsError->errorCause = cause;
 
     return ogs_lpp_encode(&pdu);
-
-err:
-    ogs_lpp_free(&pdu);
-    return NULL;
 }
+
