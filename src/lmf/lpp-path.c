@@ -187,7 +187,6 @@ lpp_send_to_ue(lmf_lcs_up_context_t *context, ogs_pkbuf_t *pkbuf, ogs_pool_id_t 
  *
  * @build: callback to generate the target LPP message
  * @location_request: location request for which the LPP message is sent.
- * @transaction: transaction of the corresponding LPP session, where the LPP message to be sent belongs to
  * @data: user data that can be used by @build
  * @retransmit: true, if the LPP message must be retransmitted (control plane only)
  *
@@ -197,8 +196,8 @@ lpp_send_to_ue(lmf_lcs_up_context_t *context, ogs_pkbuf_t *pkbuf, ogs_pool_id_t 
  *       location_request->lpp_cp.pkbuf is used instead. Therefore, the @build must be set
  *       if the LPP message is sent for the first time!
  */
-int lmf_lpp_send_to_ue(ogs_pkbuf_t* (*build)(lmf_location_request_t*, ogs_lpp_transaction_t*, void*),
-                       lmf_location_request_t *location_request, ogs_lpp_transaction_t *transaction, void *data, bool retransmit)
+int lmf_lpp_send_to_ue(ogs_pkbuf_t* (*build)(lmf_location_request_t*, void*),
+                       lmf_location_request_t *location_request, void *data, bool retransmit)
 {
     int rv;
     uint8_t sqn_tx;
@@ -211,7 +210,7 @@ int lmf_lpp_send_to_ue(ogs_pkbuf_t* (*build)(lmf_location_request_t*, ogs_lpp_tr
     /* Build LPP message */
     if(build)
     {
-        pkbuf = build(location_request, transaction, data);
+        pkbuf = build(location_request, data);
         ogs_assert(pkbuf);
     }
 

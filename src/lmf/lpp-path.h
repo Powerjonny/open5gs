@@ -27,8 +27,8 @@ extern "C" {
 #endif
 
 int lpp_send_to_amf(lmf_location_request_t *request, ogs_pkbuf_t *pkbuf, bool retransmit);
-int lmf_lpp_send_to_ue(ogs_pkbuf_t* (*build)(lmf_location_request_t*, ogs_lpp_transaction_t*, void*),
-            lmf_location_request_t *location_request, ogs_lpp_transaction_t *transaction, void *data, bool retransmit);
+int lmf_lpp_send_to_ue(ogs_pkbuf_t* (*build)(lmf_location_request_t*, void*),
+            lmf_location_request_t *location_request, void *data, bool retransmit);
 
 #ifdef __cplusplus
 }

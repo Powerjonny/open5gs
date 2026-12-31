@@ -26,10 +26,16 @@
 extern "C" {
 #endif
 
-ogs_pkbuf_t* lpp_build_request_capabilities_full(lmf_location_request_t*, ogs_lpp_transaction_t*, void*);
-ogs_pkbuf_t* lpp_build_request_location_information_message(lmf_location_request_t*, ogs_lpp_transaction_t*, void*);
-ogs_pkbuf_t* lpp_build_acknowledgement_message(lmf_location_request_t*, ogs_lpp_transaction_t*, void*);
-ogs_pkbuf_t* lpp_build_error_message(lmf_location_request_t*, ogs_lpp_transaction_t*, void*);
+typedef struct lmf_lpp_build_params_s {
+    long code;
+    ogs_lpp_transaction_t *transaction;
+    bool ack;
+} lmf_lpp_build_params_t;
+
+ogs_pkbuf_t* lpp_build_request_capabilities_full(lmf_location_request_t*, void*);
+ogs_pkbuf_t* lpp_build_request_location_information_message(lmf_location_request_t*, void*);
+ogs_pkbuf_t* lpp_build_acknowledgement_message(lmf_location_request_t*, void*);
+ogs_pkbuf_t* lpp_build_error_message(lmf_location_request_t*, void*);
 
 #ifdef __cplusplus
 }

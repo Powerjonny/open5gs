@@ -20,9 +20,11 @@
 #include "lpp-build.h"
 
 ogs_pkbuf_t*
-lpp_build_request_capabilities_full(lmf_location_request_t *location_request, ogs_lpp_transaction_t *transaction, void *data)
+lpp_build_request_capabilities_full(lmf_location_request_t *location_request, void *data)
 {
     ogs_lpp_session_t *session;
+    lmf_lpp_build_params_t *params = NULL;
+
 	LPP_LPP_Message_t pdu;
 	LPP_LPP_MessageBody_t *body = NULL;
 	LPP_RequestCapabilities_t *cap = NULL;
@@ -32,7 +34,10 @@ lpp_build_request_capabilities_full(lmf_location_request_t *location_request, og
 	LPP_A_GNSS_RequestCapabilities_t *gnss = NULL;
 
 	ogs_assert(location_request);
-    ogs_assert(transaction);
+    ogs_assert(data);
+
+    params = (lmf_lpp_build_params_t*) data;
+    ogs_assert(params->transaction);
 
 	ogs_debug("RequestCapabilities");
 
@@ -43,8 +48,8 @@ lpp_build_request_capabilities_full(lmf_location_request_t *location_request, og
 
 	pdu.transactionID = CALLOC(1, sizeof(LPP_LPP_TransactionID_t));
     ogs_assert(pdu.transactionID);
-	pdu.transactionID->initiator = transaction->initiator;
-	pdu.transactionID->transactionNumber = transaction->id;
+	pdu.transactionID->initiator = params->transaction->initiator;
+	pdu.transactionID->transactionNumber = params->transaction->id;
 
 	/* For control plane only: Assign sequence number and acknowledgment indicator */
 	if(!location_request->lpp.user_plane)
@@ -55,6 +60,14 @@ lpp_build_request_capabilities_full(lmf_location_request_t *location_request, og
 		pdu.acknowledgement = CALLOC(1, sizeof(LPP_Acknowledgement_t));
         ogs_assert(pdu.acknowledgement);
 		pdu.acknowledgement->ackRequested = 1;
+
+        /* If desired, we ACK a previous LPP messages */
+        if(params->ack)
+        {
+            pdu.acknowledgement->ackIndicator = CALLOC(1, sizeof(LPP_SequenceNumber_t));
+            ogs_assert(pdu.acknowledgement->ackIndicator);
+            *pdu.acknowledgement->ackIndicator = session->sqn_rx;
+        }
 	}
 
 	/* Initialize message body */
@@ -114,14 +127,14 @@ lpp_build_request_capabilities_full(lmf_location_request_t *location_request, og
 }
 
 ogs_pkbuf_t*
-lpp_build_request_location_information_message(lmf_location_request_t *location_request, ogs_lpp_transaction_t *transaction, void *data)
+lpp_build_request_location_information_message(lmf_location_request_t *location_request, void *data)
 {
     //TODO
     return NULL;
 }
 
 ogs_pkbuf_t*
-lpp_build_acknowledgement_message(lmf_location_request_t *location_request, ogs_lpp_transaction_t *transaction, void *data)
+lpp_build_acknowledgement_message(lmf_location_request_t *location_request, void *data)
 {
     ogs_lpp_message_t pdu;
     ogs_lpp_session_t *session = 0;
@@ -156,10 +169,11 @@ lpp_build_acknowledgement_message(lmf_location_request_t *location_request, ogs_
  * return: encoded LPP Error message on success, NULL otherwise.
  */
 ogs_pkbuf_t*
-lpp_build_error_message(lmf_location_request_t *location_request, ogs_lpp_transaction_t *transaction, void *data)
+lpp_build_error_message(lmf_location_request_t *location_request, void *data)
 {
     ogs_lpp_message_t pdu;
-    ogs_lpp_session_t *session = 0;
+    ogs_lpp_session_t *session = NULL;
+    lmf_lpp_build_params_t *params = NULL;
     long cause = 0;
 
     LPP_Error_t *error = NULL;
@@ -167,18 +181,21 @@ lpp_build_error_message(lmf_location_request_t *location_request, ogs_lpp_transa
     ogs_assert(location_request);
     ogs_assert(data);
 
+    /* Get build parameter */
+    params = (lmf_lpp_build_params_t*) data;
+
     /* Initialize LPP message */
     memset(&pdu, 0, sizeof(ogs_lpp_message_t));
-    cause = OGS_POINTER_TO_UINT(data);
+    cause = params->code;
     session = &location_request->lpp.session;
 
     /* Adding LPP transaction parameters if present */
-    if(transaction)
+    if(params->transaction)
     {
         pdu.transactionID = CALLOC(1, sizeof(LPP_LPP_TransactionID_t));
         ogs_assert(pdu.transactionID);
-        pdu.transactionID->initiator = transaction->initiator;
-        pdu.transactionID->transactionNumber = transaction->id;
+        pdu.transactionID->initiator = params->transaction->initiator;
+        pdu.transactionID->transactionNumber = params->transaction->id;
     }
 
     /* Control Plane: Adding sequence number and acknowledgment */

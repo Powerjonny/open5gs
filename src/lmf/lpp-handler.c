@@ -86,6 +86,7 @@ bool
 lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request, ogs_lpp_transaction_t **transaction)
 {
     ogs_lpp_session_t *session = 0;
+    lmf_lpp_build_params_t params;
     bool is_up = false;
     int rv;
 
@@ -94,6 +95,7 @@ lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *locat
     ogs_assert(transaction);
 
     *transaction = 0;
+    memset(&params, 0, sizeof(lmf_lpp_build_params_t));
 
     /* Get current LPP session and used data plane from location request */
     session = &location_request->lpp.session;
@@ -115,16 +117,26 @@ lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *locat
             return false;
         }
 
-        /* Duplicate Detection (TS 37.355, 4.3.2) */
-        if(message->sequenceNumber && *message->sequenceNumber == session->sqn_rx)
+        /* Sequence number check */
+        if(message->sequenceNumber)
         {
-            ogs_warn("[%s] Duplicated LPP message (SQN=%ld) received. Sending ACK to UE.", location_request->supi, session->sqn_rx);
+            /* Duplicate Detection (TS 37.355, 4.3.2) */
+            if(*message->sequenceNumber == session->sqn_rx)
+            {
+                ogs_warn("[%s] Duplicated LPP message (SQN=%ld) received.", location_request->supi, session->sqn_rx);
 
-            rv = lmf_lpp_send_to_ue(lpp_build_acknowledgement_message, location_request, NULL, NULL, false);
-            ogs_expect(rv == OGS_OK);
-            ogs_assert(rv != OGS_ERROR);
+                if(message->acknowledgement && message->acknowledgement->ackRequested)
+                {
+                    rv = lmf_lpp_send_to_ue(lpp_build_acknowledgement_message, location_request, NULL, false);
+                    ogs_expect(rv == OGS_OK);
+                    ogs_assert(rv != OGS_ERROR);
+                }
 
-            return false;
+                return false;
+            }
+
+            /* Update RX sequence number of this session */
+            session->sqn_rx = *message->sequenceNumber;
         }
 
         /* Looking for the corresponding LPP transaction */
@@ -137,8 +149,17 @@ lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *locat
                 if(message->transactionID->initiator != LPP_Initiator_targetDevice)
                 {
                     ogs_error("[%s] LPP transaction (ID=%ld, LCS ID=%d) was already removed.", location_request->supi,
-                            message->transactionID->transactionNumber, location_request->correlation_id);
-                    return true;
+                                message->transactionID->transactionNumber, location_request->correlation_id);
+
+                    /* Sending ACK to UE */
+                    if(message->acknowledgement && message->acknowledgement->ackRequested)
+                    {
+                        rv = lmf_lpp_send_to_ue(lpp_build_acknowledgement_message, location_request, NULL, false);
+                        ogs_expect(rv == OGS_OK);
+                        ogs_assert(rv != OGS_ERROR);
+                    }
+
+                    goto err;
                 }
 
                 /* Otherwise, we create a new transaction that is initiated by the UE */
@@ -158,8 +179,8 @@ lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *locat
          */
         if(!message->transactionID)
         {
-            rv = lmf_lpp_send_to_ue(lpp_build_error_message, location_request, NULL,
-                OGS_UINT_TO_POINTER(LPP_CommonIEsError__errorCause_lppMessageHeaderError), false);
+            params.code = LPP_CommonIEsError__errorCause_lppMessageHeaderError;
+            rv = lmf_lpp_send_to_ue(lpp_build_error_message, location_request, &params, false);
 
             ogs_expect(rv == OGS_OK);
             ogs_assert(rv != OGS_ERROR);
@@ -169,13 +190,15 @@ lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *locat
         *transaction = ogs_lpp_find_transaction_by_id(session, message->transactionID->transactionNumber);
         if(*transaction == NULL)
         {
-            ogs_error("[%s] LPP transaction (ID=%ld) not found.", location_request->supi, message->transactionID->transactionNumber);
+            ogs_error("[%s] LPP transaction (ID=%ld) was already removed.", location_request->supi, message->transactionID->transactionNumber);
 
-            rv = lmf_lpp_send_to_ue(lpp_build_error_message, location_request, NULL,
-                OGS_UINT_TO_POINTER(LPP_CommonIEsError__errorCause_lppMessageHeaderError), false);
+            params.code = LPP_CommonIEsError__errorCause_lppMessageHeaderError;
+            rv = lmf_lpp_send_to_ue(lpp_build_error_message, location_request, &params, false);
 
             ogs_expect(rv == OGS_OK);
             ogs_assert(rv != OGS_ERROR);
+
+            goto err;
         }
 
         /*
@@ -194,8 +217,9 @@ lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *locat
              */
             ogs_error("[%s] LPP transaction (ID=%d) is aborted due to invalid message.", location_request->supi, (*transaction)->id);
 
-            rv = lmf_lpp_send_to_ue(lpp_build_error_message, location_request, *transaction,
-                    OGS_UINT_TO_POINTER(LPP_CommonIEsError__errorCause_lppMessageBodyError), false);
+            params.code = LPP_CommonIEsError__errorCause_lppMessageBodyError;
+            params.transaction = *transaction;
+            rv = lmf_lpp_send_to_ue(lpp_build_error_message, location_request, &params, false);
 
             ogs_expect(rv == OGS_OK);
             ogs_assert(rv != OGS_ERROR);
@@ -203,11 +227,18 @@ lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *locat
             /* Remove transaction */
             ogs_lpp_remove_transaction(session, *transaction);
             *transaction = 0;
-            return false;
+
+            goto err;
         }
     }
 
     return true;
+
+err:
+    /* Cancel current location request */
+    location_request->lpp.terminate = true;
+
+    return false;
 }
 
 void

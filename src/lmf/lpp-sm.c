@@ -45,6 +45,7 @@ void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
 	bool is_cp = false;
 	lmf_location_request_t *location_request = NULL;
     lmf_pos_method_entry_t *method = NULL;
+    lmf_lpp_build_params_t params;
 
 	ogs_lpp_message_t message, lpp_molr[3];
     ogs_lpp_transaction_t *transaction = NULL;
@@ -56,6 +57,8 @@ void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
 
     location_request = lmf_location_request_find_by_id(e->lr_id);
     ogs_assert(location_request);
+
+    memset(&params, 0, sizeof(params));
 
     switch (e->h.id) {
 	    case OGS_FSM_ENTRY_SIG:
@@ -211,7 +214,8 @@ void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
                         ogs_assert(transaction);
 
                         /* Build and send the RequestLocationInformation message to UE */
-                        rv = lmf_lpp_send_to_ue(lpp_build_request_location_information_message, location_request, transaction, 0, true);
+                        params.transaction = transaction;
+                        rv = lmf_lpp_send_to_ue(lpp_build_request_location_information_message, location_request, &params, true);
                         ogs_expect(rv == OGS_OK);
                         ogs_assert(rv != OGS_ERROR);
                         return;
@@ -246,7 +250,8 @@ req_cap:
             ogs_assert(transaction);
 
 			/* Build and send the RequestCapabilities message to UE */
-            rv = lmf_lpp_send_to_ue(lpp_build_request_capabilities_full, location_request, transaction, 0, true);
+            params.transaction = transaction;
+            rv = lmf_lpp_send_to_ue(lpp_build_request_capabilities_full, location_request, &params, true);
     	    ogs_expect(rv == OGS_OK);
         	ogs_assert(rv != OGS_ERROR);
 
@@ -304,6 +309,15 @@ req_cap:
                     {
                         ogs_warn("[%s] Can not satisfy the location request (LCS ID=%d, missing capabilities).",
                                                         location_request->supi, location_request->correlation_id);
+
+                        /* Control Plane: Send ACK to UE if desired */
+                        if(is_cp && message.acknowledgement && message.acknowledgement->ackRequested)
+                        {
+                            rv = lmf_lpp_send_to_ue(lpp_build_acknowledgement_message, location_request, NULL, false);
+                            ogs_expect(rv == OGS_OK);
+                            ogs_assert(rv != OGS_ERROR);
+                        }
+
                         location_request->lpp.terminate = true;
                         break;
                     }
@@ -314,7 +328,12 @@ req_cap:
                     ogs_assert(transaction);
 
                     /* Build and send the RequestLocationInformation message to UE */
-                    rv = lmf_lpp_send_to_ue(lpp_build_request_location_information_message, location_request, transaction, 0, true);
+                    params.transaction = transaction;
+                    if(message.acknowledgement && message.acknowledgement->ackRequested)
+                    {
+                        params.ack = true; // we do not have worry about the current data plane. ACK is only included on control plane. ;-)
+                    }
+                    rv = lmf_lpp_send_to_ue(lpp_build_request_location_information_message, location_request, &params, true);
                     ogs_expect(rv == OGS_OK);
                     ogs_assert(rv != OGS_ERROR);
 
@@ -329,7 +348,7 @@ req_cap:
                                            && transaction->initiator == LPP_TRANSACTION_INITIATOR_LMF);
                     lmf_lpp_handle_provide_capabilities_message(&message, location_request);
 
-                    //TODO: continue here
+                    //TODO: continue here: process content, send ACK to UE.
 					break;
 
 				case LPP_LPP_MessageBody__c1_PR_abort:
@@ -368,12 +387,13 @@ req_cap:
                		     */
                     	 location_request->lpp.terminate = true; //the caller frees everything (because ogs_fsm_dispatch checks state transition. So we can not remove everythi>
 	                } else {
+
                         /* Retransmission of the last LPP message */
                         location_request->lpp_cp.retry_count++;
                     	ogs_assert(location_request->lpp_cp.pkbuf);
                 	    ogs_info("[%s] Retransmission %d/%d of LPP message (SQN=%d)",
                             location_request->supi, location_request->lpp_cp.retry_count, lmf_timer_cfg(LMF_TIMER_LPP)->max_count, location_request->lpp.session.sqn_tx);
-                    	rv = lmf_lpp_send_to_ue(NULL, location_request, NULL, NULL, true);
+                    	rv = lmf_lpp_send_to_ue(NULL, location_request, NULL, true);
                     	ogs_expect(rv == OGS_OK);
                     	ogs_assert(rv != OGS_ERROR);
                 	}
