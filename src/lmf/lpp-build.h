@@ -32,7 +32,7 @@ typedef struct lmf_lpp_build_params_s {
     bool ack;
 } lmf_lpp_build_params_t;
 
-ogs_pkbuf_t* lpp_build_request_capabilities_full(lmf_location_request_t*, void*);
+ogs_pkbuf_t* lpp_build_request_capabilities_message(lmf_location_request_t*, void*);
 ogs_pkbuf_t* lpp_build_request_location_information_message(lmf_location_request_t*, void*);
 ogs_pkbuf_t* lpp_build_acknowledgement_message(lmf_location_request_t*, void*);
 ogs_pkbuf_t* lpp_build_error_message(lmf_location_request_t*, void*);

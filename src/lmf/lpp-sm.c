@@ -173,9 +173,9 @@ void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
                             location_request->lpp.terminate = true;
                             return;
                         }
-                    }
 
-                    goto req_cap;
+                        goto req_cap;
+                    }
                 }
 
                 /* Location information only */
@@ -251,7 +251,7 @@ req_cap:
 
 			/* Build and send the RequestCapabilities message to UE */
             params.transaction = transaction;
-            rv = lmf_lpp_send_to_ue(lpp_build_request_capabilities_full, location_request, &params, true);
+            rv = lmf_lpp_send_to_ue(lpp_build_request_capabilities_message, location_request, &params, true);
     	    ogs_expect(rv == OGS_OK);
         	ogs_assert(rv != OGS_ERROR);
 
@@ -346,7 +346,7 @@ req_cap:
 				case LPP_LPP_MessageBody__c1_PR_provideLocationInformation:
 					ogs_assert(transaction && transaction->type == LPP_TRANSACTION_LOCATION_INFORMATION
                                            && transaction->initiator == LPP_TRANSACTION_INITIATOR_LMF);
-                    lmf_lpp_handle_provide_capabilities_message(&message, location_request);
+                    lmf_lpp_handle_provide_location_information_message(&message, location_request);
 
                     //TODO: continue here: process content, send ACK to UE.
 					break;

@@ -191,7 +191,7 @@ struct lmf_location_request_s;
 typedef struct lmf_pos_method_entry_s
 {
     const char *name;           /* user-defined name of this positioning method */
-    lmf_pos_method_t method;    /* positioning method (value is unknown when this entry is taken from table) */
+    uint64_t method;            /* positioning method bit mask (value is unknown when this entry is taken from table) */
 
     union {
         /* UE based mode */
