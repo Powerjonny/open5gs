@@ -202,7 +202,6 @@ int lmf_lpp_send_to_ue(ogs_pkbuf_t* (*build)(lmf_location_request_t*, void*),
     int rv;
     uint8_t sqn_tx;
     ogs_pkbuf_t *pkbuf = NULL;
-    ogs_lpp_pending_t *pending = NULL;
     lmf_lcs_up_context_t *up_context = NULL;
 
     ogs_assert(location_request);

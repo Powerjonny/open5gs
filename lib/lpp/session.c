@@ -75,20 +75,44 @@ void ogs_lpp_clear_session(ogs_lpp_session_t *session)
     ogs_pool_destroy(&session->tpool);
 }
 
-ogs_lpp_transaction_t* ogs_lpp_create_transaction(ogs_lpp_session_t *session, ogs_lpp_transaction_type_t type, ogs_lpp_transaction_init_t initiator)
+ogs_lpp_transaction_t* ogs_lpp_create_transaction(ogs_lpp_session_t *session, ogs_lpp_transaction_type_t type, ogs_lpp_transaction_init_t initiator, uint8_t id)
 {
     ogs_lpp_transaction_t *transaction = NULL;
 
     ogs_assert(session);
-    ogs_assert(type >= 0 && type <= LPP_TRANSACTION_TYPE_MAX); // we allow _TYPE_MAX if the UE initiates a new transaction.
-    ogs_assert(initiator >= 0 && initiator < LPP_TRANSACTION_INITIATOR_MAX);
+    ogs_assert(type >= 0 && type <= LPP_TRANSACTION_TYPE_MAX); // we allow _TYPE_MAX for UE-initiated transactions where the type is not clear during message header verfication
 
-    /* Allocate a new transaction from session pool */
-    ogs_pool_alloc(&session->tpool, &transaction);
-    ogs_assert(transaction);
-    memset(transaction, 0, sizeof(ogs_lpp_transaction_t));
+    /*
+     * Allocation of a new transaction depends on initiator:
+     *
+     * (a) LMF-initiated: Transaction is created from session pool
+     * (b) UE-initiated: Transaction is created by ogs_calloc.
+     */
+    switch(initiator)
+    {
+        case LPP_TRANSACTION_INITIATOR_LMF:
+            /* Allocate a new transaction from session pool */
+            ogs_pool_alloc(&session->tpool, &transaction);
+            ogs_assert(transaction);
+            memset(transaction, 0, sizeof(ogs_lpp_transaction_t));
+            ogs_assert(type == LPP_TRANSACTION_CAPABILITIES
+                        || type == LPP_TRANSACTION_LOCATION_INFORMATION);
+            transaction->id = ogs_pool_index(&session->tpool, transaction);
+            break;
 
-    transaction->id = ogs_pool_index(&session->tpool, transaction);
+        case LPP_TRANSACTION_INITIATOR_UE:
+            transaction = ogs_calloc(1, sizeof(ogs_lpp_transaction_t));
+            transaction->id = id;
+            ogs_assert(type == LPP_TRANSACTION_ASSISTANCE_DATA
+                        || type == LPP_TRANSACTION_TYPE_MAX);
+
+            break;
+
+        default:
+            ogs_assert_if_reached();
+
+    }
+
     ogs_assert(transaction->id > 0 && transaction->id < 256);
 
     /* Assign transaction values */
@@ -109,23 +133,65 @@ void ogs_lpp_remove_transaction(ogs_lpp_session_t *session, ogs_lpp_transaction_
     /* Remove the transaction from session list */
     ogs_list_remove(&session->transactions, transaction);
 
-    /* Remove the transaction from the session pool */
-    ogs_pool_id_free(&session->tpool, transaction);
+    /*
+     * Removal of transaction depends on initiator:
+     *
+     * (a) LMF-initiated: We remove the transaction from session pool.
+     * (b) UE-initiated: We remove the transaction using ogs_free().
+     */
+    switch(transaction->initiator)
+    {
+        case LPP_TRANSACTION_INITIATOR_LMF:
+            ogs_pool_id_free(&session->tpool, transaction);
+            break;
+
+        case LPP_TRANSACTION_INITIATOR_UE:
+            ogs_free(transaction);
+            break;
+
+        default:
+            ogs_assert_if_reached();
+    }
 }
 
-ogs_lpp_transaction_t* ogs_lpp_find_transaction_by_id(ogs_lpp_session_t *session, ogs_pool_id_t id)
+ogs_lpp_transaction_t* ogs_lpp_find_transaction_by_id(ogs_lpp_session_t *session, ogs_pool_id_t id, ogs_lpp_transaction_init_t initiator)
 {
     ogs_lpp_transaction_t *transaction = NULL;
 
     ogs_assert(session);
 
-    if(id <= 0 || id >= 256)
+    if(id >= 256)
     {
         return NULL;
     }
 
-    /* Looking for the corresponding transaction in session pool */
-    transaction = ogs_pool_find(&session->tpool, id);
+    /* Looking for the corresponding transaction depending on initiator */
+    switch(initiator)
+    {
+        case LPP_TRANSACTION_INITIATOR_LMF:
+            if(id <= 0)
+            {
+                return NULL;
+            }
+            transaction = ogs_pool_find(&session->tpool, id);
+            break;
+
+        case LPP_TRANSACTION_INITIATOR_UE:
+            ogs_list_for_each(&session->transactions, transaction) {
+                ogs_assert(transaction);
+
+                if(transaction->id == id &&
+                   transaction->initiator == initiator)
+                {
+                    return transaction;
+                }
+            }
+            transaction = NULL;
+            break;
+
+        default:
+            ogs_assert_if_reached();
+    }
 
     return transaction;
 }

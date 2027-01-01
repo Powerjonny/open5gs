@@ -33,18 +33,16 @@ extern "C" {
 
 /* LPP transaction types */
 typedef enum {
-    LPP_TRANSACTION_CAPABILITY,
+    LPP_TRANSACTION_CAPABILITIES,
     LPP_TRANSACTION_ASSISTANCE_DATA,
     LPP_TRANSACTION_LOCATION_INFORMATION,
     LPP_TRANSACTION_TYPE_MAX
 } ogs_lpp_transaction_type_t;
 
 /* LPP transaction intiator */
-typedef enum {
-    LPP_TRANSACTION_INITIATOR_LMF,
-    LPP_TRANSACTION_INITIATOR_UE,
-    LPP_TRANSACTION_INITIATOR_MAX
-} ogs_lpp_transaction_init_t;
+#define LPP_TRANSACTION_INITIATOR_LMF LPP_Initiator_locationServer
+#define LPP_TRANSACTION_INITIATOR_UE LPP_Initiator_targetDevice
+typedef uint8_t ogs_lpp_transaction_init_t;
 
 /* LPP transaction */
 typedef struct ogs_lpp_transaction_s {
@@ -77,9 +75,10 @@ typedef struct ogs_lpp_session_s {
 void ogs_lpp_init_session(ogs_lpp_session_t *session);
 void ogs_lpp_clear_session(ogs_lpp_session_t *session);
 
-ogs_lpp_transaction_t* ogs_lpp_create_transaction(ogs_lpp_session_t *session, ogs_lpp_transaction_type_t type, ogs_lpp_transaction_init_t initiator);
+ogs_lpp_transaction_t* ogs_lpp_create_transaction(ogs_lpp_session_t *session, ogs_lpp_transaction_type_t type,
+                                                ogs_lpp_transaction_init_t initiator, uint8_t id);
 void ogs_lpp_remove_transaction(ogs_lpp_session_t *session, ogs_lpp_transaction_t *transaction);
-ogs_lpp_transaction_t* ogs_lpp_find_transaction_by_id(ogs_lpp_session_t *session, ogs_pool_id_t id);
+ogs_lpp_transaction_t* ogs_lpp_find_transaction_by_id(ogs_lpp_session_t *session, ogs_pool_id_t id, ogs_lpp_transaction_init_t initiator);
 
 void ogs_lpp_add_pending_entry(ogs_lpp_session_t *session, ogs_pkbuf_t *message, uint8_t sqn_tx);
 void ogs_lpp_remove_pending_entry(ogs_lpp_session_t *session, ogs_lpp_pending_t *pending);

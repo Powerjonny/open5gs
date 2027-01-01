@@ -109,7 +109,8 @@ void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
                     case LPP_LPP_MessageBody__c1_PR_requestAssistanceData:
                         if(location_request->mode != POS_MODE_UE_BASED)
                         {
-                            ogs_warn("[%s] LPP RequestAssistanceData message found (MO-LR, location estimate).", location_request->supi);
+                            ogs_error("[%s] LPP RequestAssistanceData message found (MO-LR, location estimate).", location_request->supi);
+                            break;
                         }
                         //TODO
                         break;
@@ -141,6 +142,8 @@ void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
                     location_request->lpp.terminate = true;
                     return;
                 }
+
+                //TODO: Create new LPP transaction
 
                 /* Execute the selected positioning method */
                 ogs_info("[%s] Execute positioning method (MO-LR, LCS ID=%d, mode=%s, method=%s)",
@@ -210,7 +213,7 @@ void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
                     {
                         /* Create new LPP transaction */
                         location_request->method = method;
-                        transaction = ogs_lpp_create_transaction(&location_request->lpp.session, LPP_TRANSACTION_LOCATION_INFORMATION, LPP_TRANSACTION_INITIATOR_LMF);
+                        transaction = ogs_lpp_create_transaction(&location_request->lpp.session, LPP_TRANSACTION_LOCATION_INFORMATION, LPP_TRANSACTION_INITIATOR_LMF, 0);
                         ogs_assert(transaction);
 
                         /* Build and send the RequestLocationInformation message to UE */
@@ -246,7 +249,7 @@ void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
 		case LMF_EVENT_LPP_REQUEST_CAPABILITIES:
 req_cap:
             /* Create new LPP transaction */
-            transaction = ogs_lpp_create_transaction(&location_request->lpp.session, LPP_TRANSACTION_CAPABILITY, LPP_TRANSACTION_INITIATOR_LMF);
+            transaction = ogs_lpp_create_transaction(&location_request->lpp.session, LPP_TRANSACTION_CAPABILITIES, LPP_TRANSACTION_INITIATOR_LMF, 0);
             ogs_assert(transaction);
 
 			/* Build and send the RequestCapabilities message to UE */
@@ -289,7 +292,7 @@ req_cap:
 			switch(message.lpp_MessageBody->choice.c1->present)
             {
 				case LPP_LPP_MessageBody__c1_PR_provideCapabilities:
-                    ogs_assert(transaction && transaction->type == LPP_TRANSACTION_CAPABILITY
+                    ogs_assert(transaction && transaction->type == LPP_TRANSACTION_CAPABILITIES
                                            && transaction->initiator == LPP_TRANSACTION_INITIATOR_LMF);
 					lmf_lpp_handle_provide_capabilities_message(&message, location_request);
 
@@ -324,7 +327,7 @@ req_cap:
 
                     /* Create new LPP transaction */
                     location_request->method = method;
-                    transaction = ogs_lpp_create_transaction(&location_request->lpp.session, LPP_TRANSACTION_LOCATION_INFORMATION, LPP_TRANSACTION_INITIATOR_LMF);
+                    transaction = ogs_lpp_create_transaction(&location_request->lpp.session, LPP_TRANSACTION_LOCATION_INFORMATION, LPP_TRANSACTION_INITIATOR_LMF, 0);
                     ogs_assert(transaction);
 
                     /* Build and send the RequestLocationInformation message to UE */
@@ -341,6 +344,7 @@ req_cap:
 
 				case LPP_LPP_MessageBody__c1_PR_requestAssistanceData:
 					ogs_warn("LPP RequestAssistanceData message is currently not handled.");
+                    //TODO
 					break;
 
 				case LPP_LPP_MessageBody__c1_PR_provideLocationInformation:

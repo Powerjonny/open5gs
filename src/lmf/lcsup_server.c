@@ -452,7 +452,7 @@ err:
 }
 
 
-void
+void __attribute__((noreturn))
 lmf_lcs_up_server_loop(void *data)
 {
 	int ret;
@@ -483,12 +483,12 @@ lmf_lcs_up_server_loop(void *data)
 
 	    /* Create a new TLS session context */
 	    if((ssl = wolfSSL_new(server->ctx)) == NULL)
-            {
-        	ogs_error("TLS session context could not be created.");
-		ogs_sock_destroy(ue);
-        	continue;
-    	    }
-    	    wolfSSL_set_fd(ssl, ue->fd);
+        {
+            ogs_error("TLS session context could not be created.");
+            ogs_sock_destroy(ue);
+            continue;
+        }
+        wolfSSL_set_fd(ssl, ue->fd);
 
 		/* Waiting until the self-defined timeout expires */
 		memset(&pfd, 0, sizeof(struct pollfd));

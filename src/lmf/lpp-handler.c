@@ -142,11 +142,11 @@ lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *locat
         /* Looking for the corresponding LPP transaction */
         if(message->transactionID)
         {
-            *transaction = ogs_lpp_find_transaction_by_id(session, message->transactionID->transactionNumber);
+            *transaction = ogs_lpp_find_transaction_by_id(session, message->transactionID->transactionNumber, message->transactionID->initiator);
             if(!transaction)
             {
                 /* If we are the initiator, we return immediately */
-                if(message->transactionID->initiator != LPP_Initiator_targetDevice)
+                if(message->transactionID->initiator != LPP_TRANSACTION_INITIATOR_UE)
                 {
                     ogs_error("[%s] LPP transaction (ID=%ld, LCS ID=%d) was already removed.", location_request->supi,
                                 message->transactionID->transactionNumber, location_request->correlation_id);
@@ -163,7 +163,8 @@ lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *locat
                 }
 
                 /* Otherwise, we create a new transaction that is initiated by the UE */
-                *transaction = ogs_lpp_create_transaction(session, LPP_TRANSACTION_TYPE_MAX, LPP_TRANSACTION_INITIATOR_UE);
+                *transaction = ogs_lpp_create_transaction(session, LPP_TRANSACTION_TYPE_MAX,
+                    LPP_TRANSACTION_INITIATOR_UE, (uint8_t) message->transactionID->transactionNumber);
             }
         }
 
@@ -187,18 +188,22 @@ lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *locat
         }
 
         /* We are looking for the corresponding transaction first. */
-        *transaction = ogs_lpp_find_transaction_by_id(session, message->transactionID->transactionNumber);
+        *transaction = ogs_lpp_find_transaction_by_id(session, message->transactionID->transactionNumber, message->transactionID->initiator);
         if(*transaction == NULL)
         {
-            ogs_error("[%s] LPP transaction (ID=%ld) was already removed.", location_request->supi, message->transactionID->transactionNumber);
+            /* If we are the initiator, we send an error to UE */
+            if(message->transactionID->initiator != LPP_TRANSACTION_INITIATOR_UE)
+            {
+                ogs_error("[%s] LPP transaction (ID=%ld) was already removed.", location_request->supi, message->transactionID->transactionNumber);
 
-            params.code = LPP_CommonIEsError__errorCause_lppMessageHeaderError;
-            rv = lmf_lpp_send_to_ue(lpp_build_error_message, location_request, &params, false);
+                params.code = LPP_CommonIEsError__errorCause_lppMessageHeaderError;
+                rv = lmf_lpp_send_to_ue(lpp_build_error_message, location_request, &params, false);
 
-            ogs_expect(rv == OGS_OK);
-            ogs_assert(rv != OGS_ERROR);
+                ogs_expect(rv == OGS_OK);
+                ogs_assert(rv != OGS_ERROR);
 
-            goto err;
+                goto err;
+            }
         }
 
         /*
@@ -225,11 +230,18 @@ lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *locat
             ogs_assert(rv != OGS_ERROR);
 
             /* Remove transaction */
-            ogs_lpp_remove_transaction(session, *transaction);
-            *transaction = 0;
+            if(*transaction)
+            {
+                ogs_lpp_remove_transaction(session, *transaction);
+                *transaction = 0;
+            }
 
             goto err;
         }
+
+        /* If there is no transaction, we create a new UE-initiated transaction */
+        *transaction = ogs_lpp_create_transaction(session, LPP_TRANSACTION_TYPE_MAX,
+                 LPP_TRANSACTION_INITIATOR_UE, (uint8_t) message->transactionID->transactionNumber);
     }
 
     return true;
