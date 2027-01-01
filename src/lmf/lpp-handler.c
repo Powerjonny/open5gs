@@ -247,11 +247,9 @@ err:
 void
 lmf_lpp_handle_provide_capabilities_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request)
 {
-    uint64_t mask_method = 0, mask_meas = 0;
+    uint64_t mask_meas = 0;
     LPP_ProvideCapabilities_r9_IEs_t *capabilities = NULL;
-    bool mode_list[POS_METHOD_MAX][POS_MODE_MAX];
-    ogs_list_t list;
-    uint8_t num_methods = 0;
+    uint8_t num_methods = 0, num_methods_ue_based = 0;
 
 	ogs_assert(message);
 	ogs_assert(location_request);
@@ -273,14 +271,12 @@ lmf_lpp_handle_provide_capabilities_message(ogs_lpp_message_t *message, lmf_loca
     /*
      * Convert provided capabilities to bit mask(s)
      */
-    ogs_list_init(&list);
-    memset(mode_list, 0, sizeof(mode_list));
     if(capabilities->ext1)
     {
         /* WLAN positioning capabilities */
         if(capabilities->ext1->wlan_ProvideCapabilities_r13)
         {
-            mask_method |= (1 << POS_METHOD_WLAN);
+            location_request->lpp.capabilities.ue_assisted.mask_method |= (1 << POS_METHOD_WLAN);
             num_methods++;
 
             /*
@@ -297,15 +293,17 @@ lmf_lpp_handle_provide_capabilities_message(ogs_lpp_message_t *message, lmf_loca
 
             /* Supported positioning modes */
             if((capabilities->ext1->wlan_ProvideCapabilities_r13->wlan_Modes_r13.buf[0] &
-                (1 << (7 - LPP_WLAN_ProvideCapabilities_r13__wlan_Modes_r13_ue_assisted))))
+                (1 << (7 - LPP_WLAN_ProvideCapabilities_r13__wlan_Modes_r13_ue_assisted))) == 0)
             {
-                mode_list[POS_METHOD_WLAN][POS_MODE_UE_ASSISTED] = true;
+                ogs_warn("[%s] Provided Capabilities indicate support of WLAN but UE assisted mode is not supported. Ignoring this fact.",
+                                    location_request->supi);
             }
 
             if((capabilities->ext1->wlan_ProvideCapabilities_r13->wlan_Modes_r13.buf[0] &
-                (1 << (7 - LPP_WLAN_ProvideCapabilities_r13__wlan_Modes_r13_ue_based))))
+                (1 << (7 - LPP_WLAN_ProvideCapabilities_r13__wlan_Modes_r13_ue_based))) != 0)
             {
-                mode_list[POS_METHOD_WLAN][POS_MODE_UE_BASED] = true;
+                location_request->lpp.capabilities.ue_based.mask_method |= (1 << POS_METHOD_WLAN);
+                num_methods_ue_based++;
             }
 
             /* Supported measurements */
@@ -313,22 +311,24 @@ lmf_lpp_handle_provide_capabilities_message(ogs_lpp_message_t *message, lmf_loca
                        capabilities->ext1->wlan_ProvideCapabilities_r13->wlan_MeasSupported_r13.size);
 
             if((capabilities->ext1->wlan_ProvideCapabilities_r13->wlan_MeasSupported_r13.buf[0] &
-                (1 << (7 - LPP_WLAN_ProvideCapabilities_r13__wlan_MeasSupported_r13_rssi_r13))))
+                (1 << (7 - LPP_WLAN_ProvideCapabilities_r13__wlan_MeasSupported_r13_rssi_r13))) != 0)
             {
                 mask_meas |= (1 << LMF_MEAS_TYPE_WLAN_RSSI);
             }
 
             if((capabilities->ext1->wlan_ProvideCapabilities_r13->wlan_MeasSupported_r13.buf[0] &
-                (1 << (7 - LPP_WLAN_ProvideCapabilities_r13__wlan_MeasSupported_r13_rtt_r13))))
+                (1 << (7 - LPP_WLAN_ProvideCapabilities_r13__wlan_MeasSupported_r13_rtt_r13))) != 0)
             {
                 mask_meas |= (1 << LMF_MEAS_TYPE_WLAN_RTT);
             }
+
+            //TODO: Check supported assistance data if IE is included
         }
 
         /* Bluetooth positioning capabilities */
         if(capabilities->ext1->bt_ProvideCapabilities_r13)
         {
-            mask_method |= (1 << POS_METHOD_BT);
+            location_request->lpp.capabilities.ue_assisted.mask_method |= (1 << POS_METHOD_BT);
             num_methods++;
 
             /*
@@ -345,15 +345,17 @@ lmf_lpp_handle_provide_capabilities_message(ogs_lpp_message_t *message, lmf_loca
                        capabilities->ext1->bt_ProvideCapabilities_r13->bt_Modes_r13.size);
 
             if((capabilities->ext1->bt_ProvideCapabilities_r13->bt_Modes_r13.buf[0] &
-                (1 << (7 - LPP_BT_ProvideCapabilities_r13__bt_Modes_r13_ue_assisted))))
+                (1 << (7 - LPP_BT_ProvideCapabilities_r13__bt_Modes_r13_ue_assisted))) == 0)
             {
-                mode_list[POS_METHOD_BT][POS_MODE_UE_ASSISTED] = true;
+                ogs_warn("[%s] Provided Capabilities indicate support of BT but UE assisted mode is not supported. Ignoring this fact.",
+                                    location_request->supi);
             }
 
             if((capabilities->ext1->bt_ProvideCapabilities_r13->bt_Modes_r13.buf[0] &
                 (1 << (7 - LPP_BT_ProvideCapabilities_r13__bt_Modes_r13_ue_based_v1810))))
             {
-                mode_list[POS_METHOD_BT][POS_MODE_UE_BASED] = true;
+                location_request->lpp.capabilities.ue_based.mask_method |= (1 << POS_METHOD_BT);
+                num_methods_ue_based++;
             }
 
             /* Supported measurements */
@@ -376,10 +378,10 @@ lmf_lpp_handle_provide_capabilities_message(ogs_lpp_message_t *message, lmf_loca
 
     if(capabilities->ext2)
     {
-        /* NR E-CID positioning */
+        /* NR E-CID positioning (UE assisted only) */
         if(capabilities->ext2->nr_ECID_ProvideCapabilities_r16)
         {
-            mask_method |= (1 << POS_METHOD_NR_ECID);
+            location_request->lpp.capabilities.ue_assisted.mask_method |= (1 << POS_METHOD_NR_ECID);
             num_methods++;
 
             /* Supported measurements */
@@ -415,15 +417,390 @@ lmf_lpp_handle_provide_capabilities_message(ogs_lpp_message_t *message, lmf_loca
     /* If more than 1 method matches, fusion approaches are also possible. */
     if(num_methods > 1)
     {
-        mask_method |= (1 << POS_METHOD_FUSION);
+        location_request->lpp.capabilities.ue_assisted.mask_method |= (1 << POS_METHOD_FUSION);
+    }
+
+    if(num_methods_ue_based > 1)
+    {
+        location_request->lpp.capabilities.ue_based.mask_method |= (1 << POS_METHOD_FUSION);
+    }
+
+    /* Store supported measurements in location request context */
+    location_request->lpp.capabilities.ue_assisted.mask_meas = mask_meas;
+}
+
+static void
+lmf_lpp_handle_meas_result_element(lmf_location_request_t *location_request, LPP_NR_MeasuredResultsElement_r16_t *element)
+{
+    int i;
+    uint64_t mask = 0;
+
+    LPP_ResultsPerSSB_IndexList_r16_t *ssb = NULL;
+    LPP_ResultsPerCSI_RS_IndexList_r16_t *csi = NULL;
+
+    ogs_assert(location_request);
+    ogs_assert(element);
+
+    mask = ((1 << LMF_MEAS_TYPE_NR_ECID_SS_RSRP) | (1 << LMF_MEAS_TYPE_NR_ECID_SS_RSRQ) |
+            (1 << LMF_MEAS_TYPE_NR_ECID_CSI_RSRP) | (1 << LMF_MEAS_TYPE_NR_ECID_CSI_RSRQ));
+
+    /* First measurements on cell then on lower level */
+    if(element->resultsSSB_Cell_r16 &&
+       element->resultsSSB_Cell_r16->nr_RSRP_r16)
+    {
+        location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_NR_ECID_SS_RSRP);
+    }
+
+    if(element->resultsSSB_Cell_r16 &&
+       element->resultsSSB_Cell_r16->nr_RSRQ_r16)
+    {
+        location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_NR_ECID_SS_RSRQ);
+    }
+
+    if(element->resultsCSI_RS_Cell_r16 &&
+       element->resultsCSI_RS_Cell_r16->nr_RSRP_r16)
+    {
+        location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_NR_ECID_CSI_RSRP);
+    }
+
+    if(element->resultsCSI_RS_Cell_r16 &&
+       element->resultsCSI_RS_Cell_r16->nr_RSRQ_r16)
+    {
+        location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_NR_ECID_CSI_RSRQ);
+    }
+
+    /* If we did not detect all measurements, we continue on lower level */
+    if((mask & location_request->lpp.loc_information.mask_meas) != mask)
+    {
+        /* SSB index list */
+        mask = ((1 << LMF_MEAS_TYPE_NR_ECID_SS_RSRP) | (1 << LMF_MEAS_TYPE_NR_ECID_SS_RSRQ));
+        if((mask & location_request->lpp.loc_information.mask_meas) != mask &&
+           element->resultsSSB_Indexes_r16)
+        {
+            ssb = element->resultsSSB_Indexes_r16;
+            for(i = 0; i < ssb->list.count; i++)
+            {
+                ogs_assert(ssb->list.array[i]);
+
+                if(ssb->list.array[i]->ssb_Results_r16.nr_RSRP_r16)
+                {
+                    location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_NR_ECID_SS_RSRP);
+                }
+
+                if(ssb->list.array[i]->ssb_Results_r16.nr_RSRQ_r16)
+                {
+                    location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_NR_ECID_SS_RSRQ);
+                }
+
+                /* Break, if we found both measurements */
+                if((mask & location_request->lpp.loc_information.mask_meas) == mask)
+                {
+                    break;
+                }
+            }
+        }
+
+        /* CSI-RS resource list */
+        mask = ((1 << LMF_MEAS_TYPE_NR_ECID_CSI_RSRP) | (1 << LMF_MEAS_TYPE_NR_ECID_CSI_RSRQ));
+        if((mask & location_request->lpp.loc_information.mask_meas) != mask &&
+            element->resultsCSI_RS_Indexes_r16)
+        {
+            csi = element->resultsCSI_RS_Indexes_r16;
+            for(i = 0; i < csi->list.count; i++)
+            {
+                ogs_assert(csi->list.array[i]);
+
+                if(csi->list.array[i]->csi_RS_Results_r16.nr_RSRP_r16)
+                {
+                    location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_NR_ECID_CSI_RSRP);
+                }
+
+                if(csi->list.array[i]->csi_RS_Results_r16.nr_RSRQ_r16)
+                {
+                    location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_NR_ECID_CSI_RSRQ);
+                }
+
+                /* Break, if we found both measurements */
+                if((mask & location_request->lpp.loc_information.mask_meas) == mask)
+                {
+                    break;
+                }
+            }
+        }
     }
 }
 
 void
 lmf_lpp_handle_provide_location_information_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request)
 {
+    int i;
+    const char *error;
+    uint64_t mask = 0;
+    int num_methods = 0;
+    LPP_ProvideLocationInformation_r9_IEs_t *loc = NULL;
+    LPP_WLAN_MeasurementList_r13_t *wlist = NULL;
+    LPP_BT_MeasurementList_r13_t *blist = NULL;
+    LPP_BT_MeasurementList_r18_t *bblist = NULL;
+    LPP_NR_ECID_SignalMeasurementInformation_r16_t *nlist = NULL;
+
     ogs_assert(message);
     ogs_assert(location_request);
 
-    
+    /* Check if Location Information IE is included */
+    if(!message->lpp_MessageBody->choice.c1->choice.provideLocationInformation ||
+        message->lpp_MessageBody->choice.c1->choice.provideLocationInformation->criticalExtensions.present != LPP_ProvideLocationInformation__criticalExtensions_PR_c1 ||
+       !message->lpp_MessageBody->choice.c1->choice.provideLocationInformation->criticalExtensions.choice.c1 ||
+        message->lpp_MessageBody->choice.c1->choice.provideLocationInformation->criticalExtensions.choice.c1->present != LPP_ProvideLocationInformation__criticalExtensions__c1_PR_provideLocationInformation_r9)
+    {
+        return;
+    }
+    loc = message->lpp_MessageBody->choice.c1->choice.provideLocationInformation->criticalExtensions.choice.c1->choice.provideLocationInformation_r9;
+    ogs_assert(loc);
+
+    /* Extension slot 1: WLAN, BT */
+    if(loc->ext1)
+    {
+        /* WLAN location information */
+        if(loc->ext1->wlan_ProvideLocationInformation_r13)
+        {
+            /* Verify if an error occur on UE side during measurement capture */
+            if(loc->ext1->wlan_ProvideLocationInformation_r13->wlan_Error_r13 &&
+               loc->ext1->wlan_ProvideLocationInformation_r13->wlan_Error_r13->choice.targetDeviceErrorCauses_r13)
+            {
+                switch(loc->ext1->wlan_ProvideLocationInformation_r13->wlan_Error_r13->choice.targetDeviceErrorCauses_r13->cause_r13)
+                {
+                    case LPP_WLAN_TargetDeviceErrorCauses_r13__cause_r13_undefined:
+                        ogs_warn("[%s] LPP ProvideLocationInformation with WLAN Error (undefined) detected.", location_request->supi);
+                        break;
+
+                    case LPP_WLAN_TargetDeviceErrorCauses_r13__cause_r13_requestedMeasurementsNotAvailable:
+                        ogs_warn("[%s] LPP ProvideLocationInformation with WLAN Error (measurements not available) detected.", location_request->supi);
+                        break;
+
+                    case LPP_WLAN_TargetDeviceErrorCauses_r13__cause_r13_notAllrequestedMeasurementsPossible:
+                        /* Check detail error cause */
+                        if(loc->ext1->wlan_ProvideLocationInformation_r13->wlan_Error_r13->choice.targetDeviceErrorCauses_r13->wlan_AP_RSSI_MeasurementNotPossible_r13 &&
+                           loc->ext1->wlan_ProvideLocationInformation_r13->wlan_Error_r13->choice.targetDeviceErrorCauses_r13->wlan_AP_RTT_MeasurementNotPossible_r13)
+                        {
+                            error = "missing RSSI and RTT measurements";
+                        }
+                        else if(loc->ext1->wlan_ProvideLocationInformation_r13->wlan_Error_r13->choice.targetDeviceErrorCauses_r13->wlan_AP_RSSI_MeasurementNotPossible_r13)
+                        {
+                            error = "missing RSSI measurements";
+                        }
+                        else if(loc->ext1->wlan_ProvideLocationInformation_r13->wlan_Error_r13->choice.targetDeviceErrorCauses_r13->wlan_AP_RTT_MeasurementNotPossible_r13)
+                        {
+                            error = "missing RTT measurements";
+                        }
+                        else
+                        {
+                            error = "some measurements not available";
+                        }
+                        ogs_warn("[%s] LPP ProvideLocationInformation with WLAN Error (%s) detected.", location_request->supi, error);
+                        break;
+
+                    default:
+                        break;
+                }
+            }
+
+            /* Provided measurements */
+            if(loc->ext1->wlan_ProvideLocationInformation_r13->wlan_MeasurementInformation_r13 &&
+               loc->ext1->wlan_ProvideLocationInformation_r13->wlan_MeasurementInformation_r13->wlan_MeasurementList_r13)
+            {
+                wlist = loc->ext1->wlan_ProvideLocationInformation_r13->wlan_MeasurementInformation_r13->wlan_MeasurementList_r13;
+                if(wlist->list.count)
+                {
+                    location_request->lpp.loc_information.mask_method |= (1 << POS_METHOD_WLAN);
+                    location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_WLAN_BSSID);
+                    num_methods++;
+
+                    /* Looking for WLAN RSSI / RTT values */
+                    mask = ((1 << LMF_MEAS_TYPE_WLAN_RSSI) | (1 << LMF_MEAS_TYPE_WLAN_RTT));
+                    for(i = 0; i < wlist->list.count; i++)
+                    {
+                        ogs_assert(wlist->list.array[i]);
+
+                        if(wlist->list.array[i]->rssi_r13)
+                        {
+                            location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_WLAN_RSSI);
+                        }
+
+                        if(wlist->list.array[i]->rtt_r13)
+                        {
+                            location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_WLAN_RSSI);
+                        }
+
+                        /* We can break, if we found both measurements */
+                        if((mask & location_request->lpp.loc_information.mask_meas) == mask)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        /* Bluetooth location information */
+        if(loc->ext1->bt_ProvideLocationInformation_r13)
+        {
+            /* Check, if an error occur during measurement capture */
+            if(loc->ext1->bt_ProvideLocationInformation_r13->bt_Error_r13 &&
+               loc->ext1->bt_ProvideLocationInformation_r13->bt_Error_r13->choice.targetDeviceErrorCauses_r13)
+            {
+                switch(loc->ext1->bt_ProvideLocationInformation_r13->bt_Error_r13->choice.targetDeviceErrorCauses_r13->cause_r13)
+                {
+                    case LPP_BT_TargetDeviceErrorCauses_r13__cause_r13_undefined:
+                        ogs_warn("[%s] LPP ProvideLocationInformation with Bluetooth Error (undefined) detected.", location_request->supi);
+                        break;
+
+                    case LPP_BT_TargetDeviceErrorCauses_r13__cause_r13_requestedMeasurementsNotAvailable:
+                        ogs_warn("[%s] LPP ProvideLocationInformation with Bluetooth Error (measurements not available) detected.", location_request->supi);
+                        break;
+
+                    case LPP_BT_TargetDeviceErrorCauses_r13__cause_r13_notAllrequestedMeasurementsPossible:
+                        ogs_warn("[%s] LPP ProvideLocationInformation with WLAN Error (missing RSSI measurements) detected.", location_request->supi);
+                        break;
+
+                    default:
+                        break;
+                }
+            }
+
+            /* Provided measurement list(s) */
+            if(loc->ext1->bt_ProvideLocationInformation_r13->bt_MeasurementInformation_r13)
+            {
+                /* Release 13 specific (RSSI only) */
+                if(loc->ext1->bt_ProvideLocationInformation_r13->bt_MeasurementInformation_r13->bt_MeasurementList_r13)
+                {
+                    blist = loc->ext1->bt_ProvideLocationInformation_r13->bt_MeasurementInformation_r13->bt_MeasurementList_r13;
+                    if(blist->list.count)
+                    {
+                        location_request->lpp.loc_information.mask_method |= (1 << POS_METHOD_BT);
+                        location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_BT_ADDR);
+                        num_methods++;
+
+                        /* Looking for RSSI values */
+                        for(i = 0; i < blist->list.count; i++)
+                        {
+                            ogs_assert(blist->list.array[i]);
+
+                            if(blist->list.array[i]->rssi_r13)
+                            {
+                                location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_BT_RSSI);
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                /* Release 18 specific (RSSI and AoD) */
+                if(loc->ext1->bt_ProvideLocationInformation_r13->bt_MeasurementInformation_r13->ext1 &&
+                   loc->ext1->bt_ProvideLocationInformation_r13->bt_MeasurementInformation_r13->ext1->bt_MeasurementList_r18)
+                {
+                    bblist = loc->ext1->bt_ProvideLocationInformation_r13->bt_MeasurementInformation_r13->ext1->bt_MeasurementList_r18;
+                    if(bblist->list.count)
+                    {
+                        if((location_request->lpp.loc_information.mask_method & (1 << POS_METHOD_BT)) == 0)
+                        {
+                            location_request->lpp.loc_information.mask_method |= (1 << POS_METHOD_BT);
+                            num_methods++;
+                        }
+                        location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_BT_ADDR);
+                        location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_BT_AOD);
+
+                        for(i = 0; i < bblist->list.count; i++)
+                        {
+                            ogs_assert(bblist->list.array[i]);
+
+                            if(bblist->list.array[i]->rssi_r18)
+                            {
+                                location_request->lpp.loc_information.mask_meas |= (1 << LMF_MEAS_TYPE_BT_RSSI);
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /* Extension slot 2: NR E-CID */
+    if(loc->ext2)
+    {
+        if(loc->ext2->nr_ECID_ProvideLocationInformation_r16)
+        {
+            /* Verify if an error is occured during measurement recording */
+            if(loc->ext2->nr_ECID_ProvideLocationInformation_r16->nr_ECID_Error_r16 &&
+               loc->ext2->nr_ECID_ProvideLocationInformation_r16->nr_ECID_Error_r16->choice.targetDeviceErrorCauses_r16)
+            {
+                switch(loc->ext2->nr_ECID_ProvideLocationInformation_r16->nr_ECID_Error_r16->choice.targetDeviceErrorCauses_r16->cause_r16)
+                {
+                    case LPP_NR_ECID_TargetDeviceErrorCauses_r16__cause_r16_undefined:
+                        ogs_warn("[%s] LPP ProvideLocationInformation with NR E-CID Error (undefined) detected.", location_request->supi);
+                        break;
+
+                    case LPP_NR_ECID_TargetDeviceErrorCauses_r16__cause_r16_requestedMeasurementNotAvailable:
+                        ogs_warn("[%s] LPP ProvideLocationInformation with NR E-CID Error (measurements not available) detected.", location_request->supi);
+                        break;
+
+                    case LPP_NR_ECID_TargetDeviceErrorCauses_r16__cause_r16_notAllrequestedMeasurementsPossible:
+                        ogs_warn("[%s] LPP ProvideLocationInformation with NR E-CID Error (some measurements not available) detected.", location_request->supi);
+                        //TODO: Show details which measurements are missing
+                        break;
+                }
+            }
+
+            /* Provided measurement data */
+            if(loc->ext2->nr_ECID_ProvideLocationInformation_r16->nr_ECID_SignalMeasurementInformation_r16)
+            {
+                location_request->lpp.loc_information.mask_method |= (1 << POS_METHOD_NR_ECID);
+                nlist = loc->ext2->nr_ECID_ProvideLocationInformation_r16->nr_ECID_SignalMeasurementInformation_r16;
+
+                mask = ((1 << LMF_MEAS_TYPE_NR_ECID_SS_RSRP) | (1 << LMF_MEAS_TYPE_NR_ECID_SS_RSRQ) |
+                        (1 << LMF_MEAS_TYPE_NR_ECID_CSI_RSRP) | (1 << LMF_MEAS_TYPE_NR_ECID_CSI_RSRQ));
+
+                /* Serving cell of UE */
+                lmf_lpp_handle_meas_result_element(location_request, &nlist->nr_PrimaryCellMeasuredResults_r16);
+
+                /* Neighbour cells if present */
+                if((mask & location_request->lpp.loc_information.mask_meas) != mask &&
+                       nlist->nr_MeasuredResultsList_r16)
+                {
+                    for(i = 0; i < nlist->nr_MeasuredResultsList_r16->list.count; i++)
+                    {
+                        ogs_assert(nlist->nr_MeasuredResultsList_r16->list.array[i]);
+
+                        lmf_lpp_handle_meas_result_element(location_request, nlist->nr_MeasuredResultsList_r16->list.array[i]);
+
+                        /* Break, if we got all measurements */
+                        if((mask & location_request->lpp.loc_information.mask_meas) == mask)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /* Combined approaches are also possible */
+    if(num_methods > 1)
+    {
+        location_request->lpp.loc_information.mask_method |= (1 << POS_METHOD_FUSION);
+    }
+
+    /*
+     * Store ProvideLocationInformation IE in location context
+     * if at least a single method + measurements have been found.
+     */
+    if(location_request->lpp.loc_information.mask_method &&
+       location_request->lpp.loc_information.mask_meas)
+    {
+        location_request->lpp.loc_information.req = loc;
+
+        /* Prevent double freeing of memory */
+        message->lpp_MessageBody->choice.c1->choice.provideLocationInformation->criticalExtensions.choice.c1->present = 0;
+        message->lpp_MessageBody->choice.c1->choice.provideLocationInformation->criticalExtensions.choice.c1->choice.provideLocationInformation_r9 = 0;
+    }
 }

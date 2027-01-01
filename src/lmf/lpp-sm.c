@@ -41,7 +41,7 @@ void lpp_state_final(ogs_fsm_t *s, lmf_event_t *e)
 
 void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
 {
-	int rv, i;
+	int rv, i, len = 0;
 	bool is_cp = false;
 	lmf_location_request_t *location_request = NULL;
     lmf_pos_method_entry_t *method = NULL;
@@ -72,6 +72,7 @@ void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
             for(i = 0; i < location_request->num_lpp_messages; i++)
             {
                 memset(lpp_molr + i, 0, sizeof(ogs_lpp_message_t));
+                len = location_request->lpp_messages[i]->len;
 
                 /* ASN.1 UPER decoding of received LPP message */
                 rv = ogs_lpp_decode(lpp_molr + i, location_request->lpp_messages[i]);
@@ -80,7 +81,14 @@ void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
 
                 if(rv != OGS_OK)
                 {
-                    ogs_warn("[%s] LPP message %d of MO-LR (%d B) could not be decoded.", location_request->supi, i+1, location_request->lpp_messages[i]->len);
+                    ogs_warn("[%s] LPP message %d of MO-LR (%d B) could not be decoded.", location_request->supi, i+1, len);
+                    continue;
+                }
+
+                else if(!lpp_molr[i].lpp_MessageBody || lpp_molr[i].lpp_MessageBody->present != LPP_LPP_MessageBody_PR_c1)
+                {
+                    ogs_warn("[%s] LPP message %d of MO-LR (%d B) has an invalid message body.", location_request->supi, i+1, len);
+                    ogs_lpp_free(lpp_molr + i);
                     continue;
                 }
 

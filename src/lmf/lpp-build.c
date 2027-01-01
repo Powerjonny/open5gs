@@ -149,6 +149,7 @@ lpp_build_request_location_information_message(lmf_location_request_t *location_
 
     session = &location_request->lpp.session;
     method = location_request->method;
+    ogs_assert(method->method && method->other.needed);
 
     /* Initialize message header */
     memset(&pdu, 0, sizeof(ogs_lpp_message_t));
