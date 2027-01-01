@@ -18,11 +18,19 @@
  */
 #include "../pos-method.h"
 
+/*
+ * fp_nr_ecid - determine the UE's position using fingerpring based on NR signals
+ *
+ * @location_request: location request for which the location is estimated.
+ *
+ * result: determined location as GAD shape (point) on success, NULL otherwise
+ */
 OpenAPI_geographic_area_t* fp_nr_ecid(lmf_location_request_t *location_request)
 {
     OpenAPI_geographic_area_t *result = NULL;
 
     ogs_assert(location_request);
+    ogs_assert(location_request->lpp.loc_information.req);
 
     //TODO:
 

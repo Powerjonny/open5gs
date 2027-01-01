@@ -252,7 +252,7 @@ void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
                 location_request->location = method->other.estimate(location_request);
             }
 
-            /* If we are here, we can terminate this state machine */
+            /* If we are here, we terminate this state machine */
             location_request->lpp.terminate = true;
 
             break;
@@ -392,9 +392,42 @@ req_cap:
 				case LPP_LPP_MessageBody__c1_PR_provideLocationInformation:
 					ogs_assert(transaction && transaction->type == LPP_TRANSACTION_LOCATION_INFORMATION
                                            && transaction->initiator == LPP_TRANSACTION_INITIATOR_LMF);
+                    ogs_assert(location_request->method);
+                    ogs_assert(location_request->mode != POS_MODE_UE_BASED);
+
+                    /* Handle ProvideLocation Information message */
                     lmf_lpp_handle_provide_location_information_message(&message, location_request);
 
-                    //TODO: continue here: process content, send ACK to UE, compare provided location information with picked up method->other.needed if everything was received. Otherwise cance LR.
+                    /* Remove LPP transaction */
+                    ogs_info("[%s] LPP transaction closed (%s, ID=%d)", location_request->supi, ogs_lpp_transaction_type_to_string(transaction->type), transaction->id);
+                    ogs_lpp_remove_transaction(&location_request->lpp.session, transaction);
+
+                    /* Sending ACK to UE if requested */
+                    if(message.acknowledgement && message.acknowledgement->ackRequested)
+                    {
+                        rv = lmf_lpp_send_to_ue(lpp_build_acknowledgement_message, location_request, NULL, false);
+                        ogs_expect(rv == OGS_OK);
+                        ogs_assert(rv != OGS_ERROR);
+                    }
+
+                    /* Do the received location information match the previously assigned positioning method's requirements? */
+                    if((location_request->method->method & location_request->lpp.loc_information.mask_method) != location_request->method->method ||
+                       (location_request->method->other.needed & location_request->lpp.loc_information.mask_meas) != location_request->method->other.needed)
+                    {
+                        ogs_warn("[%s] Can not satisfy the location request (LCS ID=%d, missing location information).",
+                                                        location_request->supi, location_request->correlation_id);
+                        location_request->lpp.terminate = true;
+                        break;
+                    }
+                    ogs_assert(location_request->lpp.loc_information.req);
+
+                    /* Execute the target positioning method */
+                    ogs_info("[%s] Execute positioning method (%s, LCS ID=%d, mode=%s, method=%s)",
+                        location_request->supi, (location_request->is_molr) ? "MO-LR" : "", location_request->correlation_id, lmf_get_positioning_mode_name(location_request->mode),
+                        lmf_get_positioning_method_name(method->method));
+                    location_request->location = method->other.estimate(location_request);
+
+                    location_request->lpp.terminate = true;
 					break;
 
 				case LPP_LPP_MessageBody__c1_PR_abort:

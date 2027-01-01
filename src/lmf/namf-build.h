@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2025 by Juraj Elias <juraj.elias@gmail.com>
+ * Copyright (C) 2026-2027 by Nico Kalis <nico.kalis@uni-rostock.de>
  *
  * This file is part of Open5GS.
  *
@@ -20,7 +20,6 @@
 #ifndef LMF_NAMF_BUILD_H
 #define LMF_NAMF_BUILD_H
 
-#include "ogs-sbi.h"
 #include "context.h"
 #include "sbi-path.h"
 
