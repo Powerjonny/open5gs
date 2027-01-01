@@ -80,7 +80,7 @@ ogs_lpp_transaction_t* ogs_lpp_create_transaction(ogs_lpp_session_t *session, og
     ogs_lpp_transaction_t *transaction = NULL;
 
     ogs_assert(session);
-    ogs_assert(type >= 0 && type <= LPP_TRANSACTION_TYPE_MAX); // we allow _TYPE_MAX for UE-initiated transactions where the type is not clear during message header verfication
+    ogs_assert(type >= 0 && type < LPP_TRANSACTION_TYPE_MAX);
 
     /*
      * Allocation of a new transaction depends on initiator:
@@ -103,8 +103,7 @@ ogs_lpp_transaction_t* ogs_lpp_create_transaction(ogs_lpp_session_t *session, og
         case LPP_TRANSACTION_INITIATOR_UE:
             transaction = ogs_calloc(1, sizeof(ogs_lpp_transaction_t));
             transaction->id = id;
-            ogs_assert(type == LPP_TRANSACTION_ASSISTANCE_DATA
-                        || type == LPP_TRANSACTION_TYPE_MAX);
+            ogs_assert(type == LPP_TRANSACTION_ASSISTANCE_DATA);
 
             break;
 
@@ -250,4 +249,22 @@ ogs_lpp_pending_t* ogs_lpp_find_pending_entry_by_sqn(ogs_lpp_session_t *session,
     }
 
     return NULL;
+}
+
+const char* ogs_lpp_transaction_type_to_string(ogs_lpp_transaction_type_t type)
+{
+    switch(type)
+    {
+        case LPP_TRANSACTION_CAPABILITIES:
+            return "Capabilities Transfer";
+
+        case LPP_TRANSACTION_ASSISTANCE_DATA:
+            return "Assistance Data";
+
+        case LPP_TRANSACTION_LOCATION_INFORMATION:
+            return "Location Information";
+
+        default:
+            return "unknown";
+    }
 }

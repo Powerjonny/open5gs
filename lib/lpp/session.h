@@ -84,6 +84,9 @@ void ogs_lpp_add_pending_entry(ogs_lpp_session_t *session, ogs_pkbuf_t *message,
 void ogs_lpp_remove_pending_entry(ogs_lpp_session_t *session, ogs_lpp_pending_t *pending);
 ogs_lpp_pending_t* ogs_lpp_find_pending_entry_by_sqn(ogs_lpp_session_t *session, long sqn_tx);
 
+/* Misc */
+const char* ogs_lpp_transaction_type_to_string(ogs_lpp_transaction_type_t type);
+
 #ifdef __cplusplus
 }
 #endif

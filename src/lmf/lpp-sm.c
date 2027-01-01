@@ -112,7 +112,7 @@ void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
                             ogs_error("[%s] LPP RequestAssistanceData message found (MO-LR, location estimate).", location_request->supi);
                             break;
                         }
-                        //TODO
+                        //TODO: handle request, create a new LPP transaction
                         break;
 
                     default:
@@ -130,6 +130,10 @@ void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
                 if(!location_request->lpp.assistance_data.mask_method ||
                    !location_request->lpp.assistance_data.mask_data)
                 {
+                    //TODO: TS 37.355, 5.4.3: if the message type is an LPP RequestAssistanceData or RequestLocationInformation and some or all of the
+                    //      requested information is not supported:
+                    //      2> return any information that can be provided in a normal response, which includes indications on other
+                    //          information that is not supported.
                     location_request->lpp.terminate = true;
                     return;
                 }
@@ -139,11 +143,10 @@ void lpp_state_operational(ogs_fsm_t *s, lmf_event_t *e)
                 /* If there is no suitable method, we can not satisfy the MO-LR. */
                 if(!method)
                 {
+                    //TODO: generate empty provide assistance data message (see if branch above) + set @location_request->assistance_data to prevent sending an error to AMF!
                     location_request->lpp.terminate = true;
                     return;
                 }
-
-                //TODO: Create new LPP transaction
 
                 /* Execute the selected positioning method */
                 ogs_info("[%s] Execute positioning method (MO-LR, LCS ID=%d, mode=%s, method=%s)",
@@ -252,6 +255,8 @@ req_cap:
             transaction = ogs_lpp_create_transaction(&location_request->lpp.session, LPP_TRANSACTION_CAPABILITIES, LPP_TRANSACTION_INITIATOR_LMF, 0);
             ogs_assert(transaction);
 
+            ogs_info("[%s] New LPP transaction opened (%s, ID=%d)", location_request->supi, ogs_lpp_transaction_type_to_string(transaction->type), transaction->id);
+
 			/* Build and send the RequestCapabilities message to UE */
             params.transaction = transaction;
             rv = lmf_lpp_send_to_ue(lpp_build_request_capabilities_message, location_request, &params, true);
@@ -305,6 +310,7 @@ req_cap:
                     }
 
                     /* Remove LPP transaction */
+                    ogs_info("[%s] LPP transaction closed (%s, ID=%d)", location_request->supi, ogs_lpp_transaction_type_to_string(transaction->type), transaction->id);
                     ogs_lpp_remove_transaction(&location_request->lpp.session, transaction);
 
                     /* If we do not find a positioning method, we cancel the current location request. */
@@ -329,6 +335,7 @@ req_cap:
                     location_request->method = method;
                     transaction = ogs_lpp_create_transaction(&location_request->lpp.session, LPP_TRANSACTION_LOCATION_INFORMATION, LPP_TRANSACTION_INITIATOR_LMF, 0);
                     ogs_assert(transaction);
+                    ogs_info("[%s] New LPP transaction opened (%s, ID=%d)", location_request->supi, ogs_lpp_transaction_type_to_string(transaction->type), transaction->id);
 
                     /* Build and send the RequestLocationInformation message to UE */
                     params.transaction = transaction;
@@ -343,8 +350,35 @@ req_cap:
 					break;
 
 				case LPP_LPP_MessageBody__c1_PR_requestAssistanceData:
-					ogs_warn("LPP RequestAssistanceData message is currently not handled.");
-                    //TODO
+                    /* RequestAssistanceData messages always open a new transaction (TS 37.355, 5.2) */
+                    ogs_assert(!transaction);
+
+                    /* If there is no transaction ID, we send an error message to UE */
+                    if(!message.transactionID)
+                    {
+                        params.code = LPP_CommonIEsError__errorCause_lppMessageHeaderError;
+
+                        /* If an ACK is requested, we will include it in the error message */
+                        if(message.acknowledgement && message.acknowledgement->ackRequested)
+                        {
+                            params.ack = true;
+                        }
+
+                        rv = lmf_lpp_send_to_ue(lpp_build_error_message, location_request, &params, true);
+                        ogs_expect(rv == OGS_OK);
+                        ogs_assert(rv != OGS_ERROR);
+
+                        break;
+                    }
+
+                    /* Create a new LPP transaction */
+                    transaction = ogs_lpp_create_transaction(&location_request->lpp.session, LPP_TRANSACTION_ASSISTANCE_DATA,
+                                LPP_TRANSACTION_INITIATOR_UE, message.transactionID->transactionNumber);
+                    ogs_assert(transaction);
+                    ogs_info("[%s] New LPP transaction opened (%s, ID=%d)", location_request->supi, ogs_lpp_transaction_type_to_string(transaction->type), transaction->id);
+
+					//TODO: Handle Request Assistance Data message, look up a suitable method to provide assistance data (temporarily switch positioning mode of location request!)
+                    // If no data can be provided, send an empty ProvideAssistanceData message to UE (TS 37.355, 5.4.3)
 					break;
 
 				case LPP_LPP_MessageBody__c1_PR_provideLocationInformation:
@@ -352,11 +386,14 @@ req_cap:
                                            && transaction->initiator == LPP_TRANSACTION_INITIATOR_LMF);
                     lmf_lpp_handle_provide_location_information_message(&message, location_request);
 
-                    //TODO: continue here: process content, send ACK to UE.
+                    //TODO: continue here: process content, send ACK to UE, compare provided location information with picked up method->other.needed if everything was received. Otherwise cance LR.
 					break;
 
 				case LPP_LPP_MessageBody__c1_PR_abort:
-                    ogs_warn("LPP Abort message is currently not handled.");
+                    ogs_assert(transaction);
+
+                    ogs_info("[%s] LPP transaction aborted (%s, ID=%d)", location_request->supi, ogs_lpp_transaction_type_to_string(transaction->type), transaction->id);
+                    ogs_lpp_remove_transaction(&location_request->lpp.session, transaction);
                     break;
 
                 case LPP_LPP_MessageBody__c1_PR_error:

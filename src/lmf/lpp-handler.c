@@ -79,8 +79,6 @@ lmf_lpp_update_sqn_tx(lmf_location_request_t *location_request, long ack)
  * @transaction: pointer that is initialized with the corresponding LPP transaction (if available)
  *
  * return: true on success (processing of @message shall be continued), false otherwise
- *
- * NOTE: If the UE initiates a new transaction, @transaction->type must be set afterwards manually!
  */
 bool
 lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *location_request, ogs_lpp_transaction_t **transaction)
@@ -161,10 +159,6 @@ lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *locat
 
                     goto err;
                 }
-
-                /* Otherwise, we create a new transaction that is initiated by the UE */
-                *transaction = ogs_lpp_create_transaction(session, LPP_TRANSACTION_TYPE_MAX,
-                    LPP_TRANSACTION_INITIATOR_UE, (uint8_t) message->transactionID->transactionNumber);
             }
         }
 
@@ -185,6 +179,7 @@ lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *locat
 
             ogs_expect(rv == OGS_OK);
             ogs_assert(rv != OGS_ERROR);
+            return false;
         }
 
         /* We are looking for the corresponding transaction first. */
@@ -238,10 +233,6 @@ lmf_lpp_verify_message(ogs_lpp_message_t *message, lmf_location_request_t *locat
 
             goto err;
         }
-
-        /* If there is no transaction, we create a new UE-initiated transaction */
-        *transaction = ogs_lpp_create_transaction(session, LPP_TRANSACTION_TYPE_MAX,
-                 LPP_TRANSACTION_INITIATOR_UE, (uint8_t) message->transactionID->transactionNumber);
     }
 
     return true;

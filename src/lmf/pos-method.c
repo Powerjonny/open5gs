@@ -52,6 +52,7 @@ static lmf_pos_method_desc_t pos_method_table[POS_METHOD_MAX][POS_MODE_MAX] = {
 lmf_pos_method_entry_t* lmf_find_positioning_method_by_mode(lmf_location_request_t *location_request, bool capabilities)
 {
     int i, j;
+    bool second = false;
     uint64_t *mask, *mask_entry, tmp;
     lmf_pos_method_entry_t *entry = NULL;
 
@@ -61,6 +62,7 @@ lmf_pos_method_entry_t* lmf_find_positioning_method_by_mode(lmf_location_request
     ogs_assert(location_request);
     ogs_assert(location_request->mode < POS_MODE_MAX && location_request->mode >= 0);
 
+again:
     for(i = 0, mask = 0; i < POS_METHOD_MAX; i++, mask = 0)
     {
         /* Skip entry, if no positioning methods are registered */
@@ -164,9 +166,22 @@ lmf_pos_method_entry_t* lmf_find_positioning_method_by_mode(lmf_location_request
              */
             if(location_request->mode == POS_MODE_UE_BASED)
             {
-                if(*mask != *mask_entry)
+                /* First try: We are looking for a method that provides all requested assistance data. */
+                if(!second)
                 {
-                    continue;
+                    if(*mask != *mask_entry)
+                    {
+                        continue;
+                    }
+                }
+
+                /* Second try: We are looking for a method that provides some of the requested assistance data */
+                else
+                {
+                    if((*mask & *mask_entry) != *mask_entry)
+                    {
+                        continue;
+                    }
                 }
             }
 
@@ -232,6 +247,18 @@ lmf_pos_method_entry_t* lmf_find_positioning_method_by_mode(lmf_location_request
 
             return entry;
         }
+    }
+
+    /*
+     * If we are in UE based mode and we do not find a method that
+     * provides exactly the required assistance data, we are looking
+     * again and try to find a method that supports some of the
+     * requested assistance data.
+     */
+    if(!second && location_request->mode == POS_MODE_UE_BASED)
+    {
+        second = true;
+        goto again;
     }
 
     return NULL;
