@@ -12,7 +12,7 @@
 #include "../include/list.h"
 #include "../include/keyValuePair.h"
 #include "../include/binary.h"
-#include "integrity_computing_entity.h"
+#include "integrity_computing_entity_g.h"
 #include "integrity_protection_level.h"
 
 #ifdef __cplusplus
@@ -21,7 +21,7 @@ extern "C" {
 
 typedef struct OpenAPI_integrity_result_s OpenAPI_integrity_result_t;
 typedef struct OpenAPI_integrity_result_s {
-	struct OpenAPI_integrity_computing_entity_s *computing_entity;
+	OpenAPI_integrity_computing_entity_g_e computing_entity;
 	struct OpenAPI_integrity_protection_level_s *protection_level;
 	bool is_integrity_req_met_ind;
 	int integrity_req_met_ind;
@@ -30,7 +30,7 @@ typedef struct OpenAPI_integrity_result_s {
 } OpenAPI_integrity_result_t;
 
 OpenAPI_integrity_result_t *OpenAPI_integrity_result_create(
-	OpenAPI_integrity_computing_entity_t *computing_entity,
+	OpenAPI_integrity_computing_entity_g_e computing_entity,
 	OpenAPI_integrity_protection_level_t *protection_level,
 	bool is_integrity_req_met_ind, int integrity_req_met_ind,
 	bool is_achieved_tir, int achieved_tir);

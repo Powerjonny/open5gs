@@ -58,7 +58,7 @@ OpenAPI_event_notify_data_g_ext_t *OpenAPI_event_notify_data_g_ext_create(
 	OpenAPI_model_2_d_relative_location_t *_2d_relative_location,
 	OpenAPI_model_3_d_relative_location_t *_3d_relative_location,
 	OpenAPI_velocity_estimate_t *relative_velocity,
-	OpenAPI_integrity_result_g_t *integrity_result,
+	OpenAPI_integrity_result_t *integrity_result,
 	OpenAPI_event_notify_data_g_ext_nrppa_periodic_ind_e nrppa_periodic_ind,
 	OpenAPI_list_t *add_event_data_list) {
 	OpenAPI_event_notify_data_g_ext_t *event_notify_data_g_ext_local_var =
@@ -238,7 +238,7 @@ void OpenAPI_event_notify_data_g_ext_free(
 		event_notify_data_g_ext->relative_velocity = NULL;
 	}
 	if(event_notify_data_g_ext->integrity_result) {
-		OpenAPI_integrity_result_g_free(
+		OpenAPI_integrity_result_free(
 			event_notify_data_g_ext->integrity_result);
 		event_notify_data_g_ext->integrity_result = NULL;
 	}
@@ -709,7 +709,7 @@ cJSON *OpenAPI_event_notify_data_g_ext_convertToJSON(
 
 	if(event_notify_data_g_ext->integrity_result) {
 		cJSON *integrity_result_local_JSON =
-			OpenAPI_integrity_result_g_convertToJSON(
+			OpenAPI_integrity_result_convertToJSON(
 				event_notify_data_g_ext->integrity_result);
 		if(integrity_result_local_JSON == NULL) {
 			ogs_error(
@@ -823,7 +823,7 @@ OpenAPI_event_notify_data_g_ext_t *OpenAPI_event_notify_data_g_ext_parseFromJSON
 	cJSON *relative_velocity = NULL;
 	OpenAPI_velocity_estimate_t *relative_velocity_local_nonprim = NULL;
 	cJSON *integrity_result = NULL;
-	OpenAPI_integrity_result_g_t *integrity_result_local_nonprim = NULL;
+	OpenAPI_integrity_result_t *integrity_result_local_nonprim = NULL;
 	cJSON *nrppa_periodic_ind = NULL;
 	OpenAPI_event_notify_data_g_ext_nrppa_periodic_ind_e
 	        nrppa_periodic_indVariable = 0;
@@ -1259,11 +1259,11 @@ OpenAPI_event_notify_data_g_ext_t *OpenAPI_event_notify_data_g_ext_parseFromJSON
 		                                 "integrityResult");
 	if(integrity_result) {
 		integrity_result_local_nonprim =
-			OpenAPI_integrity_result_g_parseFromJSON(
+			OpenAPI_integrity_result_parseFromJSON(
 				integrity_result);
 		if(!integrity_result_local_nonprim) {
 			ogs_error(
-				"OpenAPI_integrity_result_g_parseFromJSON failed [integrity_result]");
+				"OpenAPI_integrity_result_parseFromJSON failed [integrity_result]");
 			goto end;
 		}
 	}
@@ -1447,7 +1447,7 @@ end:
 		relative_velocity_local_nonprim = NULL;
 	}
 	if(integrity_result_local_nonprim) {
-		OpenAPI_integrity_result_g_free(integrity_result_local_nonprim);
+		OpenAPI_integrity_result_free(integrity_result_local_nonprim);
 		integrity_result_local_nonprim = NULL;
 	}
 	if(add_event_data_listList) {

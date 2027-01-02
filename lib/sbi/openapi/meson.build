@@ -1631,8 +1631,8 @@ libsbi_openapi_sources = files('''
         model/input_data_g.h
         model/integrity_computing_entity_g.c
         model/integrity_computing_entity_g.h
-        model/integrity_result_g.c
-        model/integrity_result_g.h
+        model/integrity_result.c
+        model/integrity_result.h
         model/lcs_service_auth.c
         model/lcs_service_auth.h
         model/lcs_service_auth_any_of.c
@@ -1663,8 +1663,8 @@ libsbi_openapi_sources = files('''
         model/pseudonym_indicator.h
         model/related_ue_g.c
         model/related_ue_g.h
-        model/reporting_ind_g.c
-        model/reporting_ind_g.h
+        model/reporting_ind.c
+        model/reporting_ind.h
         model/success_type.c
         model/success_type.h
         model/ue_privacy_requirements.c

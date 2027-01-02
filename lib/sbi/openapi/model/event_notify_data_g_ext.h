@@ -21,7 +21,7 @@
 #include "gnss_positioning_method_and_usage.h"
 #include "high_accuracy_gnss_metrics.h"
 #include "indoor_outdoor_ind.h"
-#include "integrity_result_g.h"
+#include "integrity_result.h"
 #include "local_area.h"
 #include "los_nlos_measure_ind.h"
 #include "minor_location_qo_s.h"
@@ -81,7 +81,7 @@ typedef struct OpenAPI_event_notify_data_g_ext_s {
 	struct OpenAPI_model_2_d_relative_location_s *_2d_relative_location;
 	struct OpenAPI_model_3_d_relative_location_s *_3d_relative_location;
 	struct OpenAPI_velocity_estimate_s *relative_velocity;
-	struct OpenAPI_integrity_result_g_s *integrity_result;
+	struct OpenAPI_integrity_result_s *integrity_result;
 	OpenAPI_event_notify_data_g_ext_nrppa_periodic_ind_e nrppa_periodic_ind;
 	OpenAPI_list_t *add_event_data_list;
 } OpenAPI_event_notify_data_g_ext_t;
@@ -111,7 +111,7 @@ OpenAPI_event_notify_data_g_ext_t *OpenAPI_event_notify_data_g_ext_create(
 	OpenAPI_model_2_d_relative_location_t *_2d_relative_location,
 	OpenAPI_model_3_d_relative_location_t *_3d_relative_location,
 	OpenAPI_velocity_estimate_t *relative_velocity,
-	OpenAPI_integrity_result_g_t *integrity_result,
+	OpenAPI_integrity_result_t *integrity_result,
 	OpenAPI_event_notify_data_g_ext_nrppa_periodic_ind_e nrppa_periodic_ind,
 	OpenAPI_list_t *add_event_data_list);
 void OpenAPI_event_notify_data_g_ext_free(

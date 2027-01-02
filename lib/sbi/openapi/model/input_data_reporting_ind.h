@@ -22,7 +22,7 @@ typedef struct OpenAPI_input_data_reporting_ind_s
 typedef struct OpenAPI_input_data_reporting_ind_s {}
 OpenAPI_input_data_reporting_ind_t;
 
-OpenAPI_input_data_reporting_ind_t *OpenAPI_input_data_reporting_ind_create(void);
+OpenAPI_input_data_reporting_ind_t *OpenAPI_input_data_reporting_ind_create();
 void OpenAPI_input_data_reporting_ind_free(
 	OpenAPI_input_data_reporting_ind_t *input_data_reporting_ind);
 OpenAPI_input_data_reporting_ind_t *

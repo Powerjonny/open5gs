@@ -26,7 +26,7 @@
 #include "periodic_event_info.h"
 #include "ranging_sl_result.h"
 #include "related_ue_g.h"
-#include "reporting_ind_g.h"
+#include "reporting_ind.h"
 #include "supported_gad_shapes.h"
 #include "ue_privacy_requirements.h"
 #include "up_loc_rep_info_af.h"
@@ -91,7 +91,7 @@ typedef struct OpenAPI_input_data_g_s {
 	char *serving_lmf_id;
 	OpenAPI_lp_hap_type_e lp_hap_type;
 	struct OpenAPI_geographic_area_s *evt_rpt_expected_area;
-	OpenAPI_reporting_ind_g_e reporting_ind;
+	struct OpenAPI_reporting_ind_s *reporting_ind;
 	struct OpenAPI_integrity_requirements_s *integrity_requirements;
 	struct OpenAPI_up_loc_rep_info_af_s *up_loc_rep_info_af;
 	OpenAPI_list_t *requested_ranging_sl_result;
@@ -153,7 +153,7 @@ OpenAPI_input_data_g_t *OpenAPI_input_data_g_create(char *gpsi, char *supi,
                                                     lp_hap_type,
                                                     OpenAPI_geographic_area_t *
                                                     evt_rpt_expected_area,
-                                                    OpenAPI_reporting_ind_g_e
+                                                    OpenAPI_reporting_ind_t *
                                                     reporting_ind,
                                                     OpenAPI_integrity_requirements_t
                                                     *integrity_requirements,

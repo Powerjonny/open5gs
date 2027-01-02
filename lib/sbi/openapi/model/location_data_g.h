@@ -18,7 +18,7 @@
 #include "gnss_positioning_method_and_usage.h"
 #include "high_accuracy_gnss_metrics.h"
 #include "indoor_outdoor_ind.h"
-#include "integrity_result_g.h"
+#include "integrity_result.h"
 #include "local_area.h"
 #include "location_privacy_ver_result.h"
 #include "los_nlos_measure_ind.h"
@@ -68,7 +68,7 @@ typedef struct OpenAPI_location_data_g_s {
 	struct OpenAPI_model_2_d_relative_location_s *_2d_relative_location;
 	struct OpenAPI_model_3_d_relative_location_s *_3d_relative_location;
 	struct OpenAPI_velocity_estimate_s *relative_velocity;
-	struct OpenAPI_integrity_result_g_s *integrity_result;
+	struct OpenAPI_integrity_result_s *integrity_result;
 } OpenAPI_location_data_g_t;
 
 OpenAPI_location_data_g_t *OpenAPI_location_data_g_create(char	*gpsi,
@@ -135,7 +135,7 @@ OpenAPI_location_data_g_t *OpenAPI_location_data_g_create(char	*gpsi,
                                                           OpenAPI_velocity_estimate_t
                                                           *
                                                                 relative_velocity,
-                                                          OpenAPI_integrity_result_g_t
+                                                          OpenAPI_integrity_result_t
                                                           *
                                                           integrity_result);
 void OpenAPI_location_data_g_free(OpenAPI_location_data_g_t *location_data_g);

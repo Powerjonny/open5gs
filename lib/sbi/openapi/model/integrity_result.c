@@ -4,7 +4,7 @@
 #include "integrity_result.h"
 
 OpenAPI_integrity_result_t *OpenAPI_integrity_result_create(
-	OpenAPI_integrity_computing_entity_t *computing_entity,
+	OpenAPI_integrity_computing_entity_g_e computing_entity,
 	OpenAPI_integrity_protection_level_t *protection_level,
 	bool is_integrity_req_met_ind, int integrity_req_met_ind,
 	bool is_achieved_tir, int achieved_tir) {
@@ -31,11 +31,6 @@ void OpenAPI_integrity_result_free(
 	if(NULL == integrity_result) {
 		return;
 	}
-	if(integrity_result->computing_entity) {
-		OpenAPI_integrity_computing_entity_free(
-			integrity_result->computing_entity);
-		integrity_result->computing_entity = NULL;
-	}
 	if(integrity_result->protection_level) {
 		OpenAPI_integrity_protection_level_free(
 			integrity_result->protection_level);
@@ -56,18 +51,14 @@ cJSON *OpenAPI_integrity_result_convertToJSON(
 	}
 
 	item = cJSON_CreateObject();
-	if(integrity_result->computing_entity) {
-		cJSON *computing_entity_local_JSON =
-			OpenAPI_integrity_computing_entity_convertToJSON(
-				integrity_result->computing_entity);
-		if(computing_entity_local_JSON == NULL) {
-			ogs_error(
-				"OpenAPI_integrity_result_convertToJSON() failed [computing_entity]");
-			goto end;
-		}
-		cJSON_AddItemToObject(item, "computingEntity",
-		                      computing_entity_local_JSON);
-		if(item->child == NULL) {
+	if(integrity_result->computing_entity !=
+	   OpenAPI_integrity_computing_entity_g_NULL)
+	{
+		if(cJSON_AddStringToObject(item, "computingEntity",
+		                           OpenAPI_integrity_computing_entity_g_ToString
+		                                   (integrity_result->
+		                                   computing_entity)) == NULL)
+		{
 			ogs_error(
 				"OpenAPI_integrity_result_convertToJSON() failed [computing_entity]");
 			goto end;
@@ -123,8 +114,7 @@ OpenAPI_integrity_result_t *OpenAPI_integrity_result_parseFromJSON(
 	OpenAPI_integrity_result_t *integrity_result_local_var = NULL;
 	OpenAPI_lnode_t *node = NULL;
 	cJSON *computing_entity = NULL;
-	OpenAPI_integrity_computing_entity_t *computing_entity_local_nonprim =
-		NULL;
+	OpenAPI_integrity_computing_entity_g_e computing_entityVariable = 0;
 	cJSON *protection_level = NULL;
 	OpenAPI_integrity_protection_level_t *protection_level_local_nonprim =
 		NULL;
@@ -134,14 +124,14 @@ OpenAPI_integrity_result_t *OpenAPI_integrity_result_parseFromJSON(
 		cJSON_GetObjectItemCaseSensitive(integrity_resultJSON,
 		                                 "computingEntity");
 	if(computing_entity) {
-		computing_entity_local_nonprim =
-			OpenAPI_integrity_computing_entity_parseFromJSON(
-				computing_entity);
-		if(!computing_entity_local_nonprim) {
+		if(!cJSON_IsString(computing_entity)) {
 			ogs_error(
-				"OpenAPI_integrity_computing_entity_parseFromJSON failed [computing_entity]");
+				"OpenAPI_integrity_result_parseFromJSON() failed [computing_entity]");
 			goto end;
 		}
+		computing_entityVariable =
+			OpenAPI_integrity_computing_entity_g_FromString(
+				computing_entity->valuestring);
 	}
 
 	protection_level =
@@ -180,7 +170,7 @@ OpenAPI_integrity_result_t *OpenAPI_integrity_result_parseFromJSON(
 	}
 
 	integrity_result_local_var = OpenAPI_integrity_result_create(
-		computing_entity ? computing_entity_local_nonprim : NULL,
+		computing_entity ? computing_entityVariable : 0,
 		protection_level ? protection_level_local_nonprim : NULL,
 		integrity_req_met_ind ? true : false,
 		integrity_req_met_ind ? integrity_req_met_ind->valueint : 0,
@@ -190,11 +180,6 @@ OpenAPI_integrity_result_t *OpenAPI_integrity_result_parseFromJSON(
 
 	return integrity_result_local_var;
 end:
-	if(computing_entity_local_nonprim) {
-		OpenAPI_integrity_computing_entity_free(
-			computing_entity_local_nonprim);
-		computing_entity_local_nonprim = NULL;
-	}
 	if(protection_level_local_nonprim) {
 		OpenAPI_integrity_protection_level_free(
 			protection_level_local_nonprim);

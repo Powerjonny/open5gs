@@ -105,7 +105,7 @@ OpenAPI_input_data_g_t *OpenAPI_input_data_g_create(char *gpsi, char *supi,
                                                     lp_hap_type,
                                                     OpenAPI_geographic_area_t *
                                                     evt_rpt_expected_area,
-                                                    OpenAPI_reporting_ind_g_e
+                                                    OpenAPI_reporting_ind_t *
                                                     reporting_ind,
                                                     OpenAPI_integrity_requirements_t
                                                     *integrity_requirements,
@@ -284,6 +284,10 @@ void OpenAPI_input_data_g_free(OpenAPI_input_data_g_t *input_data_g) {
 		OpenAPI_geographic_area_free(
 			input_data_g->evt_rpt_expected_area);
 		input_data_g->evt_rpt_expected_area = NULL;
+	}
+	if(input_data_g->reporting_ind) {
+		OpenAPI_reporting_ind_free(input_data_g->reporting_ind);
+		input_data_g->reporting_ind = NULL;
 	}
 	if(input_data_g->integrity_requirements) {
 		OpenAPI_integrity_requirements_free(
@@ -750,12 +754,18 @@ cJSON *OpenAPI_input_data_g_convertToJSON(
 		}
 	}
 
-	if(input_data_g->reporting_ind != OpenAPI_reporting_ind_g_NULL) {
-		if(cJSON_AddStringToObject(item, "reportingInd",
-		                           OpenAPI_reporting_ind_g_ToString(
-						   input_data_g->reporting_ind))
-		   == NULL)
-		{
+	if(input_data_g->reporting_ind) {
+		cJSON *reporting_ind_local_JSON =
+			OpenAPI_reporting_ind_convertToJSON(
+				input_data_g->reporting_ind);
+		if(reporting_ind_local_JSON == NULL) {
+			ogs_error(
+				"OpenAPI_input_data_g_convertToJSON() failed [reporting_ind]");
+			goto end;
+		}
+		cJSON_AddItemToObject(item, "reportingInd",
+		                      reporting_ind_local_JSON);
+		if(item->child == NULL) {
 			ogs_error(
 				"OpenAPI_input_data_g_convertToJSON() failed [reporting_ind]");
 			goto end;
@@ -951,7 +961,7 @@ OpenAPI_input_data_g_t *OpenAPI_input_data_g_parseFromJSON(
 	cJSON *evt_rpt_expected_area = NULL;
 	OpenAPI_geographic_area_t *evt_rpt_expected_area_local_nonprim = NULL;
 	cJSON *reporting_ind = NULL;
-	OpenAPI_reporting_ind_g_e reporting_indVariable = 0;
+	OpenAPI_reporting_ind_t *reporting_ind_local_nonprim = NULL;
 	cJSON *integrity_requirements = NULL;
 	OpenAPI_integrity_requirements_t *integrity_requirements_local_nonprim =
 		NULL;
@@ -1409,14 +1419,13 @@ OpenAPI_input_data_g_t *OpenAPI_input_data_g_parseFromJSON(
 	reporting_ind = cJSON_GetObjectItemCaseSensitive(input_data_gJSON,
 	                                                 "reportingInd");
 	if(reporting_ind) {
-		if(!cJSON_IsString(reporting_ind)) {
+		reporting_ind_local_nonprim =
+			OpenAPI_reporting_ind_parseFromJSON(reporting_ind);
+		if(!reporting_ind_local_nonprim) {
 			ogs_error(
-				"OpenAPI_input_data_g_parseFromJSON() failed [reporting_ind]");
+				"OpenAPI_reporting_ind_parseFromJSON failed [reporting_ind]");
 			goto end;
 		}
-		reporting_indVariable =
-			OpenAPI_reporting_ind_g_FromString(
-				reporting_ind->valuestring);
 	}
 
 	integrity_requirements =
@@ -1633,7 +1642,7 @@ OpenAPI_input_data_g_t *OpenAPI_input_data_g_parseFromJSON(
 		lp_hap_type ? lp_hap_typeVariable : 0,
 		evt_rpt_expected_area ? evt_rpt_expected_area_local_nonprim :
 		NULL,
-		reporting_ind ? reporting_indVariable : 0,
+		reporting_ind ? reporting_ind_local_nonprim : NULL,
 		integrity_requirements ? integrity_requirements_local_nonprim :
 		NULL,
 		up_loc_rep_info_af ? up_loc_rep_info_af_local_nonprim : NULL,
@@ -1686,6 +1695,10 @@ end:
 		OpenAPI_geographic_area_free(
 			evt_rpt_expected_area_local_nonprim);
 		evt_rpt_expected_area_local_nonprim = NULL;
+	}
+	if(reporting_ind_local_nonprim) {
+		OpenAPI_reporting_ind_free(reporting_ind_local_nonprim);
+		reporting_ind_local_nonprim = NULL;
 	}
 	if(integrity_requirements_local_nonprim) {
 		OpenAPI_integrity_requirements_free(

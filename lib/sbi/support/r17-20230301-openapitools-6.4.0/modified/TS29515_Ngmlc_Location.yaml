@@ -521,7 +521,7 @@ components:
         evtRptExpectedArea:
           $ref: 'TS29572_Nlmf_Location.yaml#/components/schemas/GeographicArea'
         reportingInd:
-          $ref: '#/components/schemas/ReportingIndG'
+          $ref: '#/components/schemas/ReportingInd'
           default: INSIDE_REPORTING
         integrityRequirements:
           $ref: '#/components/schemas/IntegrityRequirements'
@@ -624,7 +624,7 @@ components:
         relativeVelocity:
           $ref: 'TS29572_Nlmf_Location.yaml#/components/schemas/VelocityEstimate'
         integrityResult:
-          $ref: '#/components/schemas/IntegrityResultG'
+          $ref: '#/components/schemas/IntegrityResult'
 
     CancelLocDataG:
       description: Contains the input parameters in CancelLocation service operation
@@ -768,7 +768,7 @@ components:
         relativeVelocity:
           $ref: 'TS29572_Nlmf_Location.yaml#/components/schemas/VelocityEstimate'
         integrityResult:
-          $ref: '#/components/schemas/IntegrityResultG'
+          $ref: '#/components/schemas/IntegrityResult'
         nrppaPeriodicInd:
           type: boolean
           enum:
@@ -975,7 +975,7 @@ components:
         verticalProtectionLevel:
           $ref: '#/components/schemas/VerticalProtectionLevel'
 
-    IntegrityResultG:
+    IntegrityResult:
       description: Integrity Result.
       type: object
       properties:
@@ -1193,13 +1193,13 @@ components:
 #        - SUCCESS_COMPLETELY: It is completely successful.
 #        - SUCCESS_PARTIALLY: It is partially successful.
 
-    ReportingIndG:
-#      anyOf:
-#        - type: string
+    ReportingInd:
+      anyOf:
+        - type: string
           enum:
             - INSIDE_REPORTING
             - OUTSIDE_REPORTING
-#        - type: string
+        - type: string
 #          description: >
 #            This string provides forward-compatibility with future
 #            extensions to the enumeration but is not used to encode
